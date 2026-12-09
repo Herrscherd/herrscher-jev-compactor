@@ -18,6 +18,7 @@ func init() {
 			Status:       contracts.StatusLive,
 			Capabilities: contracts.Capabilities{Compactor: true},
 			Config:       declared,
+			EnvPrefixes:  []string{"JEV_"},
 		},
 		Compactor: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Compactor, error) {
 			return newCompactor(cfg, texts, nil)
