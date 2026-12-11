@@ -23,6 +23,8 @@ func init() {
 		Compactor: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Compactor, error) {
 			return newCompactor(cfg, texts, nil)
 		},
-		Probe: prober{declared: declared}.probe,
+		Catalog: setupCatalog{},
+		Setup:   setupDeclaration(),
+		Probe:   prober{declared: declared}.probe,
 	})
 }
