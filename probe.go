@@ -48,7 +48,8 @@ func (p prober) probe(ctx context.Context, access contracts.ProbeAccess) contrac
 
 func probeConfig(access contracts.ProbeAccess, declared []contracts.Setting) contracts.PluginConfig {
 	values := make(map[string]string, len(declared))
-	for _, setting := range declared {
+	for index := range declared {
+		setting := &declared[index]
 		value := access.Config.Get(setting.Key)
 		if value == "" && setting.Env != "" && access.Getenv != nil {
 			value = access.Getenv(setting.Env)
