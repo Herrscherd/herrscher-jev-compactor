@@ -137,6 +137,18 @@ func TestParseOptionsRefusesBadRulesWithInvalidSetting(t *testing.T) {
 	}
 }
 
+func TestMaxRemovedShareStaysWithinItsOwnBounds(t *testing.T) {
+	for _, share := range []string{"0", "-0.1", "1.5", "NaN"} {
+		_, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{
+			"api_key": "key", "min_reduction": "0", "max_removed_share": share,
+		}})
+		var refused *settingError
+		if !errors.As(err, &refused) || refused.key != "max_removed_share" || refused.value != share {
+			t.Errorf("max_removed_share=%s without any minimum: error = %v, want its own refusal", share, err)
+		}
+	}
+}
+
 func equalStrings(left, right []string) bool {
 	if len(left) != len(right) {
 		return false

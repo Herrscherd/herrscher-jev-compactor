@@ -28,11 +28,9 @@ func declareStateShape(into *declarations, target *stateShape) {
 	declare(into, setting{key: "state_input_runes", fallback: "1000,200,60"}, &target.ladder, parseInputLadder)
 	declare(into, setting{key: "state_text_head", fallback: "400"}, &target.textHead, countFrom(0))
 	declare(into, setting{key: "state_text_tail", fallback: "150"}, &target.textTail, countFrom(0))
-	declare(into, setting{key: "state_context"}, &target.context, parseText)
+	declare(into, setting{key: "state_context", builtIn: defaultStateContext}, &target.context, parseText)
 	declare(into, setting{key: "state_stages", fallback: defaultStageOrder().String()}, &target.stages, parseStageOrder)
 }
-
-func (s stateShape) contextText() string { return orDefault(s.context, defaultStateContext) }
 
 type stateCall struct {
 	ID     string `json:"id"`
@@ -85,7 +83,7 @@ func fitState(history contracts.History, calls []toolCall, goal string, opts opt
 		calls:          calls,
 		byMessage:      callsByMessage(calls),
 		goal:           goal,
-		context:        opts.state.contextText(),
+		context:        opts.state.context,
 		pinnedMessages: opts.preserve.pinnedMessages(history.Messages),
 		maxTokens:      opts.limits.stateTokens,
 		ladder:         opts.state.ladder,

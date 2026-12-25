@@ -42,7 +42,8 @@ func TestParseOptionsAppliesTheDefaults(t *testing.T) {
 		"trigger": {opts.triggerPercent, 0},
 		"budget":  {opts.budget, budget{maxRemovedShare: 1}},
 		"state": {opts.state, stateShape{
-			ladder: inputLadder{full: 1000, short: 200, line: 60}, textHead: 400, textTail: 150, stages: defaultStageOrder(),
+			ladder: inputLadder{full: 1000, short: 200, line: 60}, textHead: 400, textTail: 150,
+			context: defaultStateContext, stages: defaultStageOrder(),
 		}},
 		"goal":    {opts.goal, goalSpec{source: goalSourceAuto, prompts: 3, promptRunes: 500}},
 		"retry":   {opts.retry, retryPolicy{backoff: time.Second}},

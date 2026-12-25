@@ -85,11 +85,11 @@ func TestStateContextIsRead(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseSetting: %v", err)
 	}
-	if got := opts.state.contextText(); got != "a custom context" {
-		t.Errorf("contextText() = %q, want the configured text", got)
+	if got := opts.state.context; got != "a custom context" {
+		t.Errorf("state context = %q, want the configured text", got)
 	}
-	if got := unsetOptions(t).state.contextText(); got != defaultStateContext {
-		t.Errorf("contextText() without setting = %q, want the built-in text", got)
+	if got := unsetOptions(t).state.context; got != defaultStateContext {
+		t.Errorf("state context without setting = %q, want the built-in text", got)
 	}
 }
 
