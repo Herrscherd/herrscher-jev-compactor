@@ -16,11 +16,11 @@ func TestBudgetExceededHonoursBothLimits(t *testing.T) {
 		total  int
 		want   bool
 	}{
-		{"no limits", budget{}, 50, 1000, 1000, false},
-		{"pruned at the cap", budget{maxPruned: 2}, 2, 0, 0, false},
-		{"pruned over the cap", budget{maxPruned: 2}, 3, 0, 0, true},
-		{"share default allows everything", budget{}, 0, 100, 100, false},
-		{"share default refuses more than everything", budget{}, 0, 101, 100, true},
+		{"no limits", budget{maxRemovedShare: 1}, 50, 1000, 1000, false},
+		{"pruned at the cap", budget{maxPruned: 2, maxRemovedShare: 1}, 2, 0, 0, false},
+		{"pruned over the cap", budget{maxPruned: 2, maxRemovedShare: 1}, 3, 0, 0, true},
+		{"a whole share allows everything", budget{maxRemovedShare: 1}, 0, 100, 100, false},
+		{"a whole share refuses more than everything", budget{maxRemovedShare: 1}, 0, 101, 100, true},
 		{"share at the limit", budget{maxRemovedShare: 0.5}, 0, 50, 100, false},
 		{"share over the limit", budget{maxRemovedShare: 0.5}, 0, 51, 100, true},
 	}
@@ -40,7 +40,7 @@ func TestFitBudgetDemotesTheHighestKeepFirst(t *testing.T) {
 		pruneCall("c", 0.2, 10),
 		pruneCall("d", ruleDecided, 10),
 	}
-	got := fitBudget(planned, budget{maxPruned: 2}, 1000)
+	got := fitBudget(planned, budget{maxPruned: 2, maxRemovedShare: 1}, 1000)
 	want := []string{"c", "d"}
 	if ids := callIDs(got); !slices.Equal(ids, want) {
 		t.Fatalf("fitBudget kept %v, want %v", ids, want)
@@ -52,7 +52,7 @@ func TestFitBudgetDemotesRuleDecidedEditsLast(t *testing.T) {
 		pruneCall("rule", ruleDecided, 10),
 		pruneCall("jev", 0.1, 10),
 	}
-	got := fitBudget(planned, budget{maxPruned: 1}, 1000)
+	got := fitBudget(planned, budget{maxPruned: 1, maxRemovedShare: 1}, 1000)
 	if ids := callIDs(got); !slices.Equal(ids, []string{"rule"}) {
 		t.Fatalf("fitBudget kept %v, want the rule-decided edit only", ids)
 	}
@@ -75,7 +75,7 @@ func TestFitBudgetPreservesTheOrderOfKeptEdits(t *testing.T) {
 		pruneCall("y", 0.1, 1),
 		pruneCall("z", 0.5, 1),
 	}
-	got := fitBudget(planned, budget{maxPruned: 2}, 1000)
+	got := fitBudget(planned, budget{maxPruned: 2, maxRemovedShare: 1}, 1000)
 	if ids := callIDs(got); !slices.Equal(ids, []string{"y", "z"}) {
 		t.Fatalf("fitBudget kept %v, want [y z]", ids)
 	}
@@ -83,7 +83,7 @@ func TestFitBudgetPreservesTheOrderOfKeptEdits(t *testing.T) {
 
 func TestFitBudgetWithoutLimitsKeepsEverything(t *testing.T) {
 	planned := []plannedEdit{pruneCall("a", 0.9, 10), pruneCall("b", 0.1, 10)}
-	if got := fitBudget(planned, budget{}, 100); len(got) != 2 {
+	if got := fitBudget(planned, budget{maxRemovedShare: 1}, 100); len(got) != 2 {
 		t.Fatalf("fitBudget = %v, want both edits", callIDs(got))
 	}
 }
@@ -110,7 +110,7 @@ func TestFitBudgetCountsTruncationsAgainstMaxPruned(t *testing.T) {
 		{edit: contracts.HistoryEdit{CallID: "b", Action: contracts.PruneResult, KeepChars: 300}, keep: 0.2},
 		{edit: contracts.HistoryEdit{CallID: "c", Action: contracts.PruneCall}, keep: 0.3},
 	}
-	edits := fitBudget(planned, budget{maxPruned: 2}, 1000)
+	edits := fitBudget(planned, budget{maxPruned: 2, maxRemovedShare: 1}, 1000)
 	if len(edits) != 2 {
 		t.Fatalf("edits = %d, want 2: truncations count against max_pruned too", len(edits))
 	}

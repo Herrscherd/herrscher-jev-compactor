@@ -78,7 +78,7 @@ func TestRuleMatchesItsMotifs(t *testing.T) {
 	if !ok {
 		t.Fatal("parseRules refused a valid rule")
 	}
-	policy := &callPolicy{rules: rules}
+	policy := callPolicy{rules: rules}
 	for tool, want := range map[string]bool{"Edit": true, "Read": true, "ReadFile": true, "Write": false, "Editor": false} {
 		if got := policy.ruleFor(tool).action != 0; got != want {
 			t.Errorf("ruleFor(%q) matched = %v, want %v", tool, got, want)
@@ -91,7 +91,7 @@ func TestRuleForKeepsTheFirstMatch(t *testing.T) {
 	if !ok {
 		t.Fatal("parseRules refused a valid policy")
 	}
-	policy := &callPolicy{rules: rules}
+	policy := callPolicy{rules: rules}
 	if got := policy.ruleFor("Bash").action; got != actionKeep {
 		t.Errorf("ruleFor(Bash) = %v, want keep", got)
 	}
@@ -100,18 +100,18 @@ func TestRuleForKeepsTheFirstMatch(t *testing.T) {
 	}
 }
 
-func TestNilPolicyDecidesNothing(t *testing.T) {
-	var policy *callPolicy
+func TestEmptyPolicyDecidesNothing(t *testing.T) {
+	var policy callPolicy
 	if policy.ruleFor("Bash").action != 0 {
-		t.Error("a nil policy matched a rule")
+		t.Error("an empty policy matched a rule")
 	}
 	if policy.pinned("anything") {
-		t.Error("a nil policy pinned a call")
+		t.Error("an empty policy pinned a call")
 	}
 }
 
 func TestPinnedMatchesSubstringsOfTheInput(t *testing.T) {
-	policy := &callPolicy{pins: []string{"parser.go", "secret"}}
+	policy := callPolicy{pins: []string{"parser.go", "secret"}}
 	if !policy.pinned(`{"file_path":"src/parser.go"}`) {
 		t.Error("an input containing a pin was not pinned")
 	}
@@ -122,17 +122,29 @@ func TestPinnedMatchesSubstringsOfTheInput(t *testing.T) {
 
 func TestParseOptionsRefusesBadRulesWithInvalidSetting(t *testing.T) {
 	for _, settings := range []map[string]string{
-		{settingRules: "Edit:delete"},
-		{settingPinInputs: "a,,b"},
-		{settingMaxRemovedShare: "0"},
-		{settingMaxPruned: "-1"},
-		{settingKeepErrors: "yes"},
-		{settingIncludeEmpty: "yes"},
-		{settingMinResultChars: "-3"},
+		{"rules": "Edit:delete"},
+		{"pin_inputs": "a,,b"},
+		{"max_removed_share": "0"},
+		{"max_pruned": "-1"},
+		{"keep_errors": "yes"},
+		{"include_empty_results": "yes"},
+		{"min_result_chars": "-3"},
 	} {
-		settings[settingAPIKey] = "key"
+		settings["api_key"] = "key"
 		if _, err := parseOptions(contracts.PluginConfig{Settings: settings}); !errors.Is(err, ErrInvalidSetting) {
 			t.Errorf("parseOptions(%v) error = %v, want ErrInvalidSetting", settings, err)
+		}
+	}
+}
+
+func TestMaxRemovedShareStaysWithinItsOwnBounds(t *testing.T) {
+	for _, share := range []string{"0", "-0.1", "1.5", "NaN"} {
+		_, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{
+			"api_key": "key", "min_reduction": "0", "max_removed_share": share,
+		}})
+		var refused *settingError
+		if !errors.As(err, &refused) || refused.key != "max_removed_share" || refused.value != share {
+			t.Errorf("max_removed_share=%s without any minimum: error = %v, want its own refusal", share, err)
 		}
 	}
 }
@@ -155,7 +167,7 @@ func TestRuleThresholdsAreDefaultsWhateverTheOrder(t *testing.T) {
 		if !ok {
 			t.Fatalf("parseRule(%q) refused, want both thresholds accepted", text)
 		}
-		if got := (options{}).thresholdsFor(parsed); got.call != 0.4 || got.result != 0.5 {
+		if got := (keepThresholds{}).under(parsed); got.call != 0.4 || got.result != 0.5 {
 			t.Fatalf("parseRule(%q) thresholds = %+v, want the specific call threshold 0.4 and the default 0.5 for results", text, got)
 		}
 	}
@@ -166,7 +178,7 @@ func TestRuleHeadZeroKeepsNothingOfTheResultHead(t *testing.T) {
 	if !ok {
 		t.Fatal("parseRule(Edit:head=0) refused")
 	}
-	if got := (options{truncateHead: 300}).truncationFor(parsed); got.head != 0 {
+	if got := (truncation{head: declaredTruncateHead}).under(parsed); got.head != 0 {
 		t.Fatalf("truncation head = %d, want 0 from the rule", got.head)
 	}
 }

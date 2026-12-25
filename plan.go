@@ -34,6 +34,25 @@ type callAnswer struct {
 	keepResult float64
 }
 
+type keepThresholds struct {
+	common float64
+	call   optionalRatio
+	result optionalRatio
+}
+
+func declareKeepThresholds(into *declarations, target *keepThresholds) {
+	declare(into, setting{key: "keep_threshold", fallback: "0.5"}, &target.common, parseRatio)
+	declare(into, setting{key: "keep_call_threshold"}, &target.call, parseOptionalRatio)
+	declare(into, setting{key: "keep_result_threshold"}, &target.result, parseOptionalRatio)
+}
+
+func (k keepThresholds) under(picked rule) thresholds {
+	return thresholds{
+		call:   picked.callKeep.or(picked.threshold.or(k.call.or(k.common))),
+		result: picked.resultKeep.or(picked.threshold.or(k.result.or(k.common))),
+	}
+}
+
 type thresholds struct {
 	call   float64
 	result float64
@@ -133,8 +152,13 @@ type truncation struct {
 	tail int
 }
 
-func (o options) truncationFor(picked rule) truncation {
-	return truncation{head: picked.head.or(o.truncateHead), tail: picked.tail.or(o.truncateTail)}
+func declareTruncation(into *declarations, target *truncation) {
+	declare(into, setting{key: "truncate_head", fallback: "300"}, &target.head, countFrom(0))
+	declare(into, setting{key: "truncate_tail", fallback: "0"}, &target.tail, countFrom(0))
+}
+
+func (t truncation) under(picked rule) truncation {
+	return truncation{head: picked.head.or(t.head), tail: picked.tail.or(t.tail)}
 }
 
 func editFor(call toolCall, verdict decision, cut truncation) (contracts.HistoryEdit, bool) {
@@ -217,13 +241,6 @@ func toolRunes(history contracts.History) int {
 	return total
 }
 
-func (o options) thresholdsFor(picked rule) thresholds {
-	return thresholds{
-		call:   picked.callKeep.or(picked.threshold.or(o.callKeepThreshold())),
-		result: picked.resultKeep.or(picked.threshold.or(o.resultKeepThreshold())),
-	}
-}
-
 type planReport struct {
 	edits      []contracts.HistoryEdit
 	calls      int
@@ -256,13 +273,13 @@ type answerSet struct {
 }
 
 func (c *compactor) plan(ctx context.Context, history contracts.History, req contracts.CompactRequest, journal *decisionLog) (planReport, error) {
-	goal := c.opts.goalSettings().goal(history, req.Instruction)
+	goal := c.opts.goal.goal(history, req.Instruction)
 	return c.decide(ctx, history, req.Session, goal, c.liveAnswers(history, goal), journal)
 }
 
 func (c *compactor) liveAnswers(history contracts.History, goal string) answerFunc {
 	return func(ctx context.Context, calls, asked []toolCall) (answerSet, error) {
-		spend := newSpendLedger(c.opts.maxRequests, c.opts.maxSentTokens)
+		spend := newSpendLedger(c.opts.spend)
 		answers, fitted, err := c.judge(ctx, history, calls, asked, goal, spend)
 		return answerSet{
 			answers: answers,
@@ -274,11 +291,11 @@ func (c *compactor) liveAnswers(history contracts.History, goal string) answerFu
 }
 
 func (c *compactor) decide(ctx context.Context, history contracts.History, session contracts.SessionInfo, goal string, answer answerFunc, journal *decisionLog) (planReport, error) {
-	calls := collectCallsWith(history, c.opts.preservation(), c.opts.includeEmpty)
+	calls := collectCallsWith(history, c.opts.preserve, c.opts.policy.includeEmpty)
 	report := planReport{calls: len(calls), pinned: c.pinnedCount(calls), goal: goal}
-	if c.opts.revertsShort() {
+	if c.opts.reduction.revertsShort() {
 		report.ceiling = c.reductionCeiling(calls, history)
-		if report.ceiling < c.opts.minReduction {
+		if report.ceiling < c.opts.reduction.minimum {
 			report.outOfReach = true
 			return report, nil
 		}
@@ -326,15 +343,15 @@ func judgmentsOf(asked []toolCall, answers map[string]callAnswer) []Judgment {
 }
 
 func (c *compactor) shortOfTarget(report planReport, history contracts.History) (float64, bool) {
-	if !c.opts.revertsShort() {
+	if !c.opts.reduction.revertsShort() {
 		return 0, false
 	}
 	planned := c.plannedShare(report, history)
-	return planned, planned < c.opts.minReduction
+	return planned, planned < c.opts.reduction.minimum
 }
 
 func (c *compactor) reductionCeiling(calls []toolCall, history contracts.History) float64 {
-	unit := c.opts.measureUnit()
+	unit := c.opts.reduction.unit
 	removable := 0
 	for _, call := range calls {
 		if !c.kept(call) {
@@ -345,7 +362,7 @@ func (c *compactor) reductionCeiling(calls []toolCall, history contracts.History
 }
 
 func (c *compactor) plannedShare(report planReport, history contracts.History) float64 {
-	unit := c.opts.measureUnit()
+	unit := c.opts.reduction.unit
 	return shareOf(report.removed.in(unit), unit.historySize(history))
 }
 
@@ -374,7 +391,7 @@ func (c *compactor) decideLocally(calls []toolCall, journal *decisionLog) (map[s
 		}
 		verdict, flipped := c.keepErrorsVerdict(call, picked.action.decision())
 		logDecision(journal, call, verdict, reasonFor(flipped, reasonRule), "rule", strings.Join(picked.patterns, ","))
-		if edit, ok := c.verdictEdit(call, verdict, c.opts.truncationFor(picked), ruleDecided); ok {
+		if edit, ok := c.verdictEdit(call, verdict, c.opts.cut.under(picked), ruleDecided); ok {
 			decided[call.ref] = edit
 		}
 	}
@@ -390,7 +407,7 @@ func (c *compactor) decideAsked(asked []toolCall, answers map[string]callAnswer,
 			continue
 		}
 		picked := c.opts.policy.ruleFor(call.source.Tool)
-		limits := c.opts.thresholdsFor(picked)
+		limits := c.opts.keep.under(picked)
 		verdict, flipped := c.keepErrorsVerdict(call, decideWith(call, answer, limits))
 		logDecision(journal, call, verdict, reasonFor(flipped, reasonThreshold),
 			"p_call", answer.keepCall, "p_result", answer.keepResult,
@@ -400,7 +417,7 @@ func (c *compactor) decideAsked(asked []toolCall, answers map[string]callAnswer,
 			continue
 		}
 		keep := max(answer.keepCall, answer.keepResult)
-		if edit, ok := c.verdictEdit(call, verdict, c.opts.truncationFor(picked), keep); ok {
+		if edit, ok := c.verdictEdit(call, verdict, c.opts.cut.under(picked), keep); ok {
 			decided[call.ref] = edit
 		}
 	}
@@ -426,7 +443,7 @@ func (c *compactor) keptReason(call toolCall) string {
 }
 
 func (c *compactor) kept(call toolCall) bool {
-	return c.isPinned(call) || call.resultRunes() < c.opts.minResultChars
+	return c.isPinned(call) || call.resultRunes() < c.opts.policy.minResultChars
 }
 
 func (c *compactor) judge(ctx context.Context, history contracts.History, calls, asked []toolCall, goal string, spend *spendLedger) (map[string]callAnswer, fittedState, error) {
@@ -435,7 +452,7 @@ func (c *compactor) judge(ctx context.Context, history contracts.History, calls,
 		return nil, fittedState{}, err
 	}
 	slog.Debug("jev: state fitted", "stage", fitted.stage, "tokens", fitted.tokens)
-	batches, err := batchCalls(asked, fitted.tokens, c.opts.maxRequestTokens)
+	batches, err := batchCalls(asked, fitted.tokens, c.opts.limits.requestTokens)
 	if err != nil {
 		return nil, fitted, err
 	}
@@ -444,7 +461,7 @@ func (c *compactor) judge(ctx context.Context, history contracts.History, calls,
 }
 
 func (c *compactor) keepErrorsVerdict(call toolCall, verdict decision) (decision, bool) {
-	if c.opts.keepErrors && call.source.ResultIsError && verdict == decisionPruneCall {
+	if c.opts.policy.keepErrors && call.source.ResultIsError && verdict == decisionPruneCall {
 		return decisionPruneResult, true
 	}
 	return verdict, false
@@ -455,7 +472,7 @@ func (c *compactor) verdictEdit(call toolCall, verdict decision, cut truncation,
 	if !prune {
 		return plannedEdit{}, false
 	}
-	return plannedEdit{edit: edit, keep: keep, removed: removalOf(call, edit).in(c.opts.measureUnit())}, true
+	return plannedEdit{edit: edit, keep: keep, removed: removalOf(call, edit).in(c.opts.reduction.unit)}, true
 }
 
 func (c *compactor) withinBudget(history contracts.History, calls []toolCall, decided map[string]plannedEdit, journal *decisionLog) []contracts.HistoryEdit {
@@ -465,7 +482,7 @@ func (c *compactor) withinBudget(history contracts.History, calls []toolCall, de
 			planned = append(planned, edit)
 		}
 	}
-	edits := fitBudget(planned, c.opts.budget(), c.opts.measureUnit().historySize(history))
+	edits := fitBudget(planned, c.opts.budget, c.opts.reduction.unit.historySize(history))
 	c.logBudgetDemotions(calls, decided, edits, journal)
 	return edits
 }

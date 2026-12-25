@@ -175,7 +175,7 @@ func Replay(snapshot Snapshot, cfg contracts.PluginConfig) (Replayed, error) {
 		return Replayed{}, err
 	}
 	stage := &compactor{opts: opts}
-	if opts.incremental {
+	if opts.policy.incremental {
 		stage.rememberServed(snapshot, history)
 	}
 	report, err := stage.decide(context.Background(), history, contracts.SessionInfo{}, snapshot.Goal, replayAnswers(snapshot.Judgments), nil)
@@ -189,10 +189,9 @@ func checkReplaySettings(cfg contracts.PluginConfig) error {
 	if _, given := cfg.Settings[settingAPIKey]; given {
 		return fmt.Errorf("%w: %s: %w", ErrInvalidSetting, settingAPIKey, errReplayAPIKey)
 	}
-	declared := settings(newMessages())
-	known := make(map[string]bool, len(declared))
-	for index := range declared {
-		known[declared[index].Key] = true
+	known := make(map[string]bool)
+	for _, declared := range declareOptions(&options{}) {
+		known[declared.key] = true
 	}
 	for _, key := range slices.Sorted(maps.Keys(cfg.Settings)) {
 		if !known[key] {
@@ -225,7 +224,7 @@ func (c *compactor) rememberServed(snapshot Snapshot, history contracts.History)
 		served[id] = true
 	}
 	var calls []toolCall
-	for _, call := range collectCallsWith(history, c.opts.preservation(), c.opts.includeEmpty) {
+	for _, call := range collectCallsWith(history, c.opts.preserve, c.opts.policy.includeEmpty) {
 		if served[call.source.ID] {
 			calls = append(calls, call)
 		}
@@ -261,7 +260,7 @@ func (c *compactor) replayed(report planReport, history contracts.History) Repla
 }
 
 func (c *compactor) capture(history contracts.History, report planReport) {
-	if c.opts.replayDir == "" {
+	if c.opts.records.replayDir == "" {
 		return
 	}
 	snapshot := Snapshot{
@@ -273,7 +272,7 @@ func (c *compactor) capture(history contracts.History, report planReport) {
 		Judgments:  report.judgments,
 		Cached:     report.cachedIDs,
 	}
-	path, err := writeSnapshot(c.opts.replayDir, snapshot)
+	path, err := writeSnapshot(c.opts.records.replayDir, snapshot)
 	if err != nil {
 		slog.Warn("jev: compaction snapshot not written, the compaction goes on", "err", err)
 		return
@@ -326,16 +325,14 @@ func prepareSnapshotDir(dir string) error {
 	return nil
 }
 
-func effectiveSettings(cfg contracts.PluginConfig, texts *messages) map[string]string {
-	declared := settings(texts)
-	effective := make(map[string]string, len(declared))
-	for index := range declared {
-		setting := &declared[index]
-		if setting.Key == settingAPIKey || setting.Key == settingReplayDir {
+func effectiveSettings(cfg contracts.PluginConfig) map[string]string {
+	effective := make(map[string]string)
+	for _, declared := range declareOptions(&options{}) {
+		if declared.key == settingAPIKey || declared.key == settingReplayDir {
 			continue
 		}
-		if value := orDefault(cfg.Get(setting.Key), setting.Default); value != "" {
-			effective[setting.Key] = value
+		if value := orDefault(cfg.Get(declared.key), declared.listedFallback()); value != "" {
+			effective[declared.key] = value
 		}
 	}
 	return effective

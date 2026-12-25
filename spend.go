@@ -9,16 +9,25 @@ import (
 // of the compaction. Match it with errors.Is.
 var ErrSpendCapped = errors.New("jev spend cap reached")
 
-type spendLedger struct {
-	mu          sync.Mutex
-	maxRequests int
-	maxSent     int
-	used        sentUsage
-	refused     bool
+type spendCaps struct {
+	requests int
+	tokens   int
 }
 
-func newSpendLedger(maxRequests, maxSent int) *spendLedger {
-	return &spendLedger{maxRequests: maxRequests, maxSent: maxSent}
+func declareSpendCaps(into *declarations, target *spendCaps) {
+	declare(into, setting{key: "max_requests", fallback: noLimit}, &target.requests, countFrom(0))
+	declare(into, setting{key: "max_sent_tokens", fallback: noLimit}, &target.tokens, countFrom(0))
+}
+
+type spendLedger struct {
+	mu      sync.Mutex
+	caps    spendCaps
+	used    sentUsage
+	refused bool
+}
+
+func newSpendLedger(caps spendCaps) *spendLedger {
+	return &spendLedger{caps: caps}
 }
 
 func (s *spendLedger) reserve(tokens int) error {
@@ -33,10 +42,10 @@ func (s *spendLedger) reserve(tokens int) error {
 }
 
 func (s *spendLedger) overCap(tokens int) bool {
-	if s.maxRequests > 0 && s.used.requests >= s.maxRequests {
+	if s.caps.requests > 0 && s.used.requests >= s.caps.requests {
 		return true
 	}
-	return s.maxSent > 0 && s.used.tokens+tokens > s.maxSent
+	return s.caps.tokens > 0 && s.used.tokens+tokens > s.caps.tokens
 }
 
 func (s *spendLedger) total() sentUsage {

@@ -34,7 +34,7 @@ func failedGrep() contracts.History {
 }
 
 func TestPinnedInputsAreKeptWithoutAskingJev(t *testing.T) {
-	edits, server := planWith(t, sessionHistory(), map[string]string{settingPinInputs: "parser.go"})
+	edits, server := planWith(t, sessionHistory(), map[string]string{"pin_inputs": "parser.go"})
 	if slices.Contains(server.askedQuestions(), "call_t1") || slices.Contains(server.askedQuestions(), "result_t1") {
 		t.Fatalf("a pinned call was asked about: %v", server.askedQuestions())
 	}
@@ -84,14 +84,14 @@ func TestRulesDecideLocallyWithoutAskingJev(t *testing.T) {
 			rules:    "Bash:truncate,tail=20",
 			notAsked: []string{"call_t2", "result_t2", "call_t4", "result_t4"},
 			want: []contracts.HistoryEdit{
-				{CallID: "toolu_head", Action: contracts.PruneResult, KeepChars: defaultTruncateHead, KeepTail: 20},
+				{CallID: "toolu_head", Action: contracts.PruneResult, KeepChars: declaredTruncateHead, KeepTail: 20},
 				{CallID: "toolu_gone", Action: contracts.PruneCall},
 			},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			edits, server := planWith(t, sessionHistory(), map[string]string{settingRules: tc.rules})
+			edits, server := planWith(t, sessionHistory(), map[string]string{"rules": tc.rules})
 			for _, name := range tc.notAsked {
 				if slices.Contains(server.askedQuestions(), name) {
 					t.Fatalf("%s was asked to Jev: %v", name, server.askedQuestions())
@@ -110,10 +110,10 @@ func TestTruncateTailComesFromTheSettingUnlessARuleSetsIt(t *testing.T) {
 		keepTail  int
 		untouched bool
 	}{
-		"the setting":               {settings: map[string]string{settingTruncateTail: "40"}, keepTail: 40},
-		"a rule":                    {settings: map[string]string{settingTruncateTail: "40", settingRules: "Bash:truncate,tail=20"}, keepTail: 20},
-		"a rule of zero":            {settings: map[string]string{settingTruncateTail: "40", settingRules: "Bash:truncate,tail=0"}, keepTail: 0},
-		"the slack counts the tail": {settings: map[string]string{settingTruncateHead: "1300", settingTruncateTail: "100"}, untouched: true},
+		"the setting":               {settings: map[string]string{"truncate_tail": "40"}, keepTail: 40},
+		"a rule":                    {settings: map[string]string{"truncate_tail": "40", "rules": "Bash:truncate,tail=20"}, keepTail: 20},
+		"a rule of zero":            {settings: map[string]string{"truncate_tail": "40", "rules": "Bash:truncate,tail=0"}, keepTail: 0},
+		"the slack counts the tail": {settings: map[string]string{"truncate_head": "1300", "truncate_tail": "100"}, untouched: true},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -125,7 +125,7 @@ func TestTruncateTailComesFromTheSettingUnlessARuleSetsIt(t *testing.T) {
 				}
 				return
 			}
-			if !found || edit.KeepChars != defaultTruncateHead || edit.KeepTail != tc.keepTail {
+			if !found || edit.KeepChars != declaredTruncateHead || edit.KeepTail != tc.keepTail {
 				t.Fatalf("edit = %+v, %v, want the head kept and KeepTail %d", edit, found, tc.keepTail)
 			}
 		})
@@ -151,7 +151,7 @@ func TestKeepErrorsTurnsAPrunedCallIntoAPrunedResult(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			edits, _ := planWith(t, failedGrep(), map[string]string{settingRules: "Grep:prune", settingKeepErrors: tc.keepErrors})
+			edits, _ := planWith(t, failedGrep(), map[string]string{"rules": "Grep:prune", "keep_errors": tc.keepErrors})
 			got, found := editOf(edits, "toolu_gone")
 			if !found || got != tc.want {
 				t.Fatalf("edit for the failed call = %+v, %v, want %+v", got, found, tc.want)
@@ -161,7 +161,7 @@ func TestKeepErrorsTurnsAPrunedCallIntoAPrunedResult(t *testing.T) {
 }
 
 func TestMinResultCharsKeepsShortResultsWithoutAskingJev(t *testing.T) {
-	edits, server := planWith(t, sessionHistory(), map[string]string{settingMinResultChars: "1600"})
+	edits, server := planWith(t, sessionHistory(), map[string]string{"min_result_chars": "1600"})
 	if len(edits) != 0 || len(server.askedQuestions()) != 0 {
 		t.Fatalf("plan = %+v, asked %v, want nothing", edits, server.askedQuestions())
 	}
@@ -176,19 +176,19 @@ func TestThresholdsFallBackToKeepThreshold(t *testing.T) {
 	}{
 		{
 			name:     "keep threshold decides both",
-			settings: map[string]string{settingKeepThreshold: "0.95"},
+			settings: map[string]string{"keep_threshold": "0.95"},
 			want:     true,
 			kind:     contracts.PruneCall,
 		},
 		{
 			name:     "explicit call threshold overrides the fallback",
-			settings: map[string]string{settingKeepThreshold: "0.95", settingKeepCallThreshold: "0.5"},
+			settings: map[string]string{"keep_threshold": "0.95", "keep_call_threshold": "0.5"},
 			want:     true,
 			kind:     contracts.PruneResult,
 		},
 		{
 			name:     "explicit result threshold keeps the full result",
-			settings: map[string]string{settingKeepThreshold: "0.95", settingKeepResultThreshold: "0.2"},
+			settings: map[string]string{"keep_threshold": "0.95", "keep_result_threshold": "0.2"},
 			want:     false,
 		},
 	}

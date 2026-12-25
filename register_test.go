@@ -33,7 +33,7 @@ func TestRegisterDeclaresACompactorStage(t *testing.T) {
 	if report := found.Probe(t.Context(), contracts.ProbeAccess{}); report.State != contracts.HealthDown || report.Detail.Code != contracts.CodeHealthEnvMissing {
 		t.Fatalf("probe without a key = %+v, want down and the variable named", report)
 	}
-	stage, err := found.Compactor(t.Context(), contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "key"}})
+	stage, err := found.Compactor(t.Context(), contracts.PluginConfig{Settings: map[string]string{"api_key": "key"}})
 	if err != nil || stage == nil {
 		t.Fatalf("factory = %v, %v", stage, err)
 	}

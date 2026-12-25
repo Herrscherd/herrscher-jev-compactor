@@ -198,14 +198,26 @@ func parseList(text string, valid func(string) bool) ([]string, bool) {
 }
 
 type callPolicy struct {
-	rules []rule
-	pins  []string
+	rules          []rule
+	pins           []string
+	keepErrors     bool
+	includeEmpty   bool
+	incremental    bool
+	minResultChars int
 }
 
-func (p *callPolicy) ruleFor(tool string) rule {
-	if p == nil {
-		return rule{}
-	}
+func declareCallPolicy(into *declarations, target *callPolicy) {
+	declare(into, setting{key: "rules"}, &target.rules, parseRules)
+	declare(into, setting{key: "pin_inputs"}, &target.pins, parsePins)
+	declareFlag(into, setting{key: "keep_errors", fallback: switchedOff}, &target.keepErrors)
+	declareFlag(into, setting{key: "include_empty_results", fallback: switchedOff}, &target.includeEmpty)
+	declareFlag(into, setting{key: "incremental", fallback: switchedOff}, &target.incremental)
+	declare(into, setting{key: "min_result_chars", fallback: noLimit}, &target.minResultChars, countFrom(0))
+}
+
+func parsePins(text string) ([]string, bool) { return parseList(text, nonEmpty) }
+
+func (p callPolicy) ruleFor(tool string) rule {
 	for _, candidate := range p.rules {
 		if candidate.matches(tool) {
 			return candidate
@@ -214,8 +226,8 @@ func (p *callPolicy) ruleFor(tool string) rule {
 	return rule{}
 }
 
-func (p *callPolicy) pinned(input string) bool {
-	return p != nil && slices.ContainsFunc(p.pins, func(pin string) bool {
+func (p callPolicy) pinned(input string) bool {
+	return slices.ContainsFunc(p.pins, func(pin string) bool {
 		return strings.Contains(input, pin)
 	})
 }

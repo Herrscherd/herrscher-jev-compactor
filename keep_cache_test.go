@@ -32,7 +32,7 @@ func sessionRequest(name string) contracts.CompactRequest {
 }
 
 func TestIncrementalDoesNotAskAgainAboutTheCallsKept(t *testing.T) {
-	stage, server := incrementalStage(t, map[string]string{settingIncremental: "true"})
+	stage, server := incrementalStage(t, map[string]string{"incremental": "true"})
 	planAgain(t, stage, server, sessionHistory(), sessionRequest("main"))
 	report := planAgain(t, stage, server, sessionHistory(), sessionRequest("main"))
 	asked := server.askedQuestions()
@@ -48,7 +48,7 @@ func TestIncrementalDoesNotAskAgainAboutTheCallsKept(t *testing.T) {
 }
 
 func TestIncrementalAsksAgainWhenTheContentChanges(t *testing.T) {
-	stage, server := incrementalStage(t, map[string]string{settingIncremental: "true"})
+	stage, server := incrementalStage(t, map[string]string{"incremental": "true"})
 	planAgain(t, stage, server, sessionHistory(), sessionRequest("main"))
 	changed := sessionHistory()
 	changed.Messages[1].Calls[0].Result += " edited"
@@ -60,7 +60,7 @@ func TestIncrementalAsksAgainWhenTheContentChanges(t *testing.T) {
 }
 
 func TestIncrementalAsksAgainWhenTheGoalChanges(t *testing.T) {
-	stage, server := incrementalStage(t, map[string]string{settingIncremental: "true"})
+	stage, server := incrementalStage(t, map[string]string{"incremental": "true"})
 	planAgain(t, stage, server, sessionHistory(), sessionRequest("main"))
 	req := sessionRequest("main")
 	req.Instruction = "keep only the lexer"
@@ -71,7 +71,7 @@ func TestIncrementalAsksAgainWhenTheGoalChanges(t *testing.T) {
 }
 
 func TestIncrementalIsScopedToTheSession(t *testing.T) {
-	stage, server := incrementalStage(t, map[string]string{settingIncremental: "true"})
+	stage, server := incrementalStage(t, map[string]string{"incremental": "true"})
 	planAgain(t, stage, server, sessionHistory(), sessionRequest("main"))
 	report := planAgain(t, stage, server, sessionHistory(), sessionRequest("other"))
 	if report.cached != 0 || !slices.Contains(server.askedQuestions(), "call_t1") {
@@ -89,7 +89,7 @@ func TestIncrementalIsOffByDefault(t *testing.T) {
 }
 
 func TestIncrementalNoteCountsTheCacheHits(t *testing.T) {
-	stage, _ := incrementalStage(t, map[string]string{settingIncremental: "true"})
+	stage, _ := incrementalStage(t, map[string]string{"incremental": "true"})
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
 	req := sessionRequest("main")
 	req.History = editor

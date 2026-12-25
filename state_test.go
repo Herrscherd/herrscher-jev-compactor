@@ -8,8 +8,12 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func testOptions(maxStateTokens int) options {
-	return options{preserveRecent: 1, maxStateTokens: maxStateTokens, maxRequestTokens: defaultMaxRequestTokens}
+func testOptions(t *testing.T, maxStateTokens int) options {
+	t.Helper()
+	opts := unsetOptions(t)
+	opts.preserve.recent = 1
+	opts.limits.stateTokens = maxStateTokens
+	return opts
 }
 
 func chattyHistory() contracts.History {
@@ -27,12 +31,12 @@ func chattyHistory() contracts.History {
 
 func fitAt(t *testing.T, history contracts.History, maxTokens int) (fittedState, error) {
 	t.Helper()
-	return fitState(history, collectCalls(history, 1), "goal", testOptions(maxTokens))
+	return fitState(history, collectCalls(history, 1), "goal", testOptions(t, maxTokens))
 }
 
 func TestFitStateSendsTheWholeHistoryWhenItFits(t *testing.T) {
 	history := chattyHistory()
-	fitted, err := fitAt(t, history, defaultMaxStateTokens)
+	fitted, err := fitAt(t, history, declaredStateTokens)
 	if err != nil {
 		t.Fatalf("fitState: %v", err)
 	}
@@ -48,11 +52,11 @@ func TestFitStateSendsTheWholeHistoryWhenItFits(t *testing.T) {
 func TestFitStateShrinksStageByStageUntilItFits(t *testing.T) {
 	history := chattyHistory()
 	fit := func(maxTokens int) (fittedState, error) {
-		opts := testOptions(maxTokens)
-		opts.stateTextHead, opts.stateTextTail = 40, 20
+		opts := testOptions(t, maxTokens)
+		opts.state.textHead, opts.state.textTail = 40, 20
 		return fitState(history, collectCalls(history, 1), "goal", opts)
 	}
-	full, err := fit(defaultMaxStateTokens)
+	full, err := fit(declaredStateTokens)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +96,7 @@ func TestGoalTakesTheLastThreePrompts(t *testing.T) {
 		{Role: contracts.RoleUser, Text: "three"},
 		{Role: contracts.RoleUser, Text: "four"},
 	}}
-	if goal := goalOf(history, ""); goal != "two\nthree\nfour" {
+	if goal := unsetOptions(t).goal.goal(history, ""); goal != "two\nthree\nfour" {
 		t.Fatalf("goal = %q", goal)
 	}
 }

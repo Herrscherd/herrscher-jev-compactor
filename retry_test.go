@@ -73,7 +73,7 @@ func compactSession(t *testing.T, stage *compactor) (contracts.CompactResult, *f
 func TestRetriesRecoverFromRateLimitAndServerErrors(t *testing.T) {
 	stage, server, recorder := retryingStage(t,
 		[]scriptedReply{{status: http.StatusTooManyRequests}, {status: http.StatusServiceUnavailable}},
-		map[string]string{settingRetries: "3", settingRetryBackoff: "1s"})
+		map[string]string{"retries": "3", "retry_backoff": "1s"})
 	result, editor, err := compactSession(t, stage)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
@@ -92,7 +92,7 @@ func TestRetriesRecoverFromRateLimitAndServerErrors(t *testing.T) {
 func TestRetryAfterInSecondsSetsTheWait(t *testing.T) {
 	stage, server, recorder := retryingStage(t,
 		[]scriptedReply{{status: http.StatusTooManyRequests, retryAfter: "5"}},
-		map[string]string{settingRetries: "1", settingRetryBackoff: "1s"})
+		map[string]string{"retries": "1", "retry_backoff": "1s"})
 	if _, _, err := compactSession(t, stage); err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestRetryAfterAsHTTPDateSetsTheWait(t *testing.T) {
 	now := time.Date(2026, time.November, 9, 10, 0, 0, 0, time.UTC)
 	stage, _, recorder := retryingStage(t,
 		[]scriptedReply{{status: http.StatusServiceUnavailable, retryAfter: now.Add(7 * time.Second).Format(http.TimeFormat)}},
-		map[string]string{settingRetries: "1", settingRetryBackoff: "1s"})
+		map[string]string{"retries": "1", "retry_backoff": "1s"})
 	stage.client.now = func() time.Time { return now }
 	if _, _, err := compactSession(t, stage); err != nil {
 		t.Fatalf("Compact: %v", err)
@@ -118,7 +118,7 @@ func TestRetryAfterAsHTTPDateSetsTheWait(t *testing.T) {
 func TestRetryAfterBeyondTheCapIsNotWaitedFor(t *testing.T) {
 	stage, server, recorder := retryingStage(t,
 		[]scriptedReply{{status: http.StatusTooManyRequests, retryAfter: "3600"}},
-		map[string]string{settingRetries: "3", settingRetryBackoff: "1s"})
+		map[string]string{"retries": "3", "retry_backoff": "1s"})
 	result, _, err := compactSession(t, stage)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
@@ -134,7 +134,7 @@ func TestRetryAfterBeyondTheCapIsNotWaitedFor(t *testing.T) {
 func TestRetriesGiveUpAfterTheLimit(t *testing.T) {
 	stage, server, recorder := retryingStage(t,
 		[]scriptedReply{{status: 503}, {status: 503}, {status: 503}, {status: 503}},
-		map[string]string{settingRetries: "2", settingRetryBackoff: "1s"})
+		map[string]string{"retries": "2", "retry_backoff": "1s"})
 	result, _, err := compactSession(t, stage)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
@@ -151,7 +151,7 @@ func TestOtherClientErrorsAreNotRetried(t *testing.T) {
 	for _, status := range []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound} {
 		stage, server, recorder := retryingStage(t,
 			[]scriptedReply{{status: status}},
-			map[string]string{settingRetries: "3", settingRetryBackoff: "1s"})
+			map[string]string{"retries": "3", "retry_backoff": "1s"})
 		if _, _, err := compactSession(t, stage); err != nil {
 			t.Fatalf("status %d: Compact: %v", status, err)
 		}
@@ -164,7 +164,7 @@ func TestOtherClientErrorsAreNotRetried(t *testing.T) {
 func TestRetriesStopWhenTheContextEnds(t *testing.T) {
 	stage, server, _ := retryingStage(t,
 		[]scriptedReply{{status: http.StatusTooManyRequests}, {status: http.StatusTooManyRequests}},
-		map[string]string{settingRetries: "3", settingRetryBackoff: "1s"})
+		map[string]string{"retries": "3", "retry_backoff": "1s"})
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	stage.client.sleep = func(waitCtx context.Context, _ time.Duration) error {
@@ -228,15 +228,15 @@ func TestParseRetryAfterReadsSecondsAndDates(t *testing.T) {
 }
 
 func TestRetrySettingsAreReadAndBounded(t *testing.T) {
-	opts, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "key", settingRetries: "4", settingRetryBackoff: "250ms"}})
+	opts, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{"api_key": "key", "retries": "4", "retry_backoff": "250ms"}})
 	if err != nil {
 		t.Fatalf("parseOptions: %v", err)
 	}
-	if opts.retries != 4 || opts.retryBackoff != 250*time.Millisecond {
-		t.Fatalf("retries = %d, backoff = %v, want 4 and 250ms", opts.retries, opts.retryBackoff)
+	if opts.retry.retries != 4 || opts.retry.backoff != 250*time.Millisecond {
+		t.Fatalf("retries = %d, backoff = %v, want 4 and 250ms", opts.retry.retries, opts.retry.backoff)
 	}
-	for key, value := range map[string]string{settingRetries: "11", settingRetryBackoff: "0s"} {
-		if _, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "key", key: value}}); err == nil {
+	for key, value := range map[string]string{"retries": "11", "retry_backoff": "0s"} {
+		if _, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{"api_key": "key", key: value}}); err == nil {
 			t.Errorf("parseOptions(%s=%q) error = nil, want a refused setting", key, value)
 		}
 	}

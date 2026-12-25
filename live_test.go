@@ -66,7 +66,7 @@ func TestLiveJevAnswersTheSessionHistory(t *testing.T) {
 	if key == "" {
 		t.Skipf("set %s to run the live Jev test", typesafeEnv)
 	}
-	stage, err := newCompactor(contracts.PluginConfig{Settings: map[string]string{settingAPIKey: key}}, newMessages(), &http.Client{})
+	stage, err := newCompactor(contracts.PluginConfig{Settings: map[string]string{"api_key": key}}, newMessages(), &http.Client{})
 	if err != nil {
 		t.Fatalf("newCompactor: %v", err)
 	}

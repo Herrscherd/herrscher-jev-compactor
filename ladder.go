@@ -1,9 +1,6 @@
 package jev
 
-import (
-	"strconv"
-	"strings"
-)
+import "strconv"
 
 const inputLevels = 3
 
@@ -13,20 +10,8 @@ type inputLadder struct {
 	line  int
 }
 
-func defaultInputLadder() inputLadder {
-	return inputLadder{full: defaultFullInputRunes, short: defaultShortInputRunes, line: defaultLineInputRunes}
-}
-
 func (l inputLadder) levels() []int {
 	return []int{l.full, l.short, l.line}
-}
-
-func (l inputLadder) String() string {
-	parts := make([]string, 0, inputLevels)
-	for _, runes := range l.levels() {
-		parts = append(parts, strconv.Itoa(runes))
-	}
-	return strings.Join(parts, ",")
 }
 
 func parseInputLadder(text string) (inputLadder, bool) {

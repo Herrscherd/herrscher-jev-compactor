@@ -68,7 +68,7 @@ func onlySnapshotInfo(t *testing.T, dir string) os.FileInfo {
 func TestReplayPlansWhatTheCompactionDid(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "snapshots")
 	server := &fakeJev{answers: sessionAnswers()}
-	stage := newTestCompactor(t, server, map[string]string{settingReplayDir: dir})
+	stage := newTestCompactor(t, server, map[string]string{"replay_dir": dir})
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
 	if _, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil); err != nil {
 		t.Fatalf("Compact: %v", err)
@@ -95,8 +95,8 @@ func TestReplayOfTheFixturePrunesWhatTheJudgmentsSay(t *testing.T) {
 		t.Fatalf("Replay: %v", err)
 	}
 	want := []contracts.HistoryEdit{
-		{CallID: "toolu_02", Action: contracts.PruneResult, KeepChars: defaultTruncateHead},
-		{CallID: "toolu_03", Action: contracts.PruneResult, KeepChars: defaultTruncateHead},
+		{CallID: "toolu_02", Action: contracts.PruneResult, KeepChars: declaredTruncateHead},
+		{CallID: "toolu_03", Action: contracts.PruneResult, KeepChars: declaredTruncateHead},
 		{CallID: "toolu_04", Action: contracts.PruneCall},
 	}
 	if !slices.Equal(replayed.Edits, want) {
@@ -129,8 +129,8 @@ func TestReplayKeepsAndCountsTheCallsJevNeverJudged(t *testing.T) {
 func TestReplayReportsAShortReductionAsReverted(t *testing.T) {
 	snapshot := fixtureSnapshot(t)
 	settings := maps.Clone(snapshot.Settings)
-	settings[settingOnShort] = "revert"
-	settings[settingMinReduction] = "0.9"
+	settings["on_short"] = "revert"
+	settings["min_reduction"] = "0.9"
 	replayed, err := Replay(snapshot, contracts.PluginConfig{Settings: settings})
 	if err != nil {
 		t.Fatalf("Replay: %v", err)
@@ -143,7 +143,7 @@ func TestReplayReportsAShortReductionAsReverted(t *testing.T) {
 func TestReplayRefusesTheAPIKeyAndUnknownSettings(t *testing.T) {
 	snapshot := fixtureSnapshot(t)
 	for _, settings := range []map[string]string{
-		{settingAPIKey: "not-for-replay"},
+		{"api_key": "not-for-replay"},
 		{"bogus_setting": "1"},
 	} {
 		if _, err := Replay(snapshot, contracts.PluginConfig{Settings: settings}); !errors.Is(err, ErrInvalidSetting) {
@@ -177,7 +177,7 @@ func TestReplayDirMustNotBeAFile(t *testing.T) {
 	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
 		t.Fatalf("write the file: %v", err)
 	}
-	cfg := contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "test-key", settingReplayDir: file}}
+	cfg := contracts.PluginConfig{Settings: map[string]string{"api_key": "test-key", "replay_dir": file}}
 	if _, err := newCompactor(cfg, newMessages(), &http.Client{}); !errors.Is(err, ErrInvalidSetting) {
 		t.Fatalf("newCompactor error = %v, want ErrInvalidSetting", err)
 	}
@@ -189,7 +189,7 @@ func TestCaptureFailureNeverStopsTheCompaction(t *testing.T) {
 		t.Fatalf("write the file: %v", err)
 	}
 	server := &fakeJev{answers: sessionAnswers()}
-	stage := newTestCompactor(t, server, map[string]string{settingReplayDir: filepath.Join(blocker, "snapshots")})
+	stage := newTestCompactor(t, server, map[string]string{"replay_dir": filepath.Join(blocker, "snapshots")})
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
 	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
 	if err != nil {
@@ -206,7 +206,7 @@ func TestCapturedFilesArePrivate(t *testing.T) {
 	}
 	dir := filepath.Join(t.TempDir(), "snapshots")
 	server := &fakeJev{answers: sessionAnswers()}
-	stage := newTestCompactor(t, server, map[string]string{settingReplayDir: dir})
+	stage := newTestCompactor(t, server, map[string]string{"replay_dir": dir})
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
 	if _, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil); err != nil {
 		t.Fatalf("Compact: %v", err)
@@ -284,7 +284,7 @@ func TestReplayRechecksTheVersion(t *testing.T) {
 
 func TestReplayNeverEchoesTheAPIKey(t *testing.T) {
 	const canary = "canary-secret-value-7f3a"
-	_, err := Replay(fixtureSnapshot(t), contracts.PluginConfig{Settings: map[string]string{settingAPIKey: canary}})
+	_, err := Replay(fixtureSnapshot(t), contracts.PluginConfig{Settings: map[string]string{"api_key": canary}})
 	if !errors.Is(err, ErrInvalidSetting) {
 		t.Fatalf("Replay error = %v, want ErrInvalidSetting", err)
 	}
@@ -295,7 +295,7 @@ func TestReplayNeverEchoesTheAPIKey(t *testing.T) {
 
 func TestAnInvalidEndpointIsNeverEchoed(t *testing.T) {
 	const canary = "canary-query-secret-9b1c"
-	_, err := Replay(fixtureSnapshot(t), contracts.PluginConfig{Settings: map[string]string{settingEndpoint: "http://example.test/v1?key=" + canary}})
+	_, err := Replay(fixtureSnapshot(t), contracts.PluginConfig{Settings: map[string]string{"endpoint": "http://example.test/v1?key=" + canary}})
 	if !errors.Is(err, ErrInvalidSetting) {
 		t.Fatalf("Replay error = %v, want ErrInvalidSetting", err)
 	}
@@ -310,7 +310,7 @@ func TestReplayOfNothingToPruneIsNotReverted(t *testing.T) {
 		snapshot.Judgments[index].PCall = 1
 		snapshot.Judgments[index].PResult = 1
 	}
-	settings := map[string]string{settingKeepThreshold: "0", settingOnShort: "revert", settingMinReduction: "0.01"}
+	settings := map[string]string{"keep_threshold": "0", "on_short": "revert", "min_reduction": "0.01"}
 	replayed, err := Replay(snapshot, contracts.PluginConfig{Settings: settings})
 	if err != nil {
 		t.Fatalf("Replay: %v", err)
@@ -328,7 +328,7 @@ func TestReplayCountsTheCachedCallsApartFromTheUnanswered(t *testing.T) {
 	snapshot.Cached = []string{"toolu_03"}
 
 	settings := maps.Clone(snapshot.Settings)
-	settings[settingIncremental] = "true"
+	settings["incremental"] = "true"
 	incremental, err := Replay(snapshot, contracts.PluginConfig{Settings: settings})
 	if err != nil {
 		t.Fatalf("Replay incremental: %v", err)

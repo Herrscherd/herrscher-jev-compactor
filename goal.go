@@ -26,6 +26,8 @@ func parseGoalSource(text string) (goalSource, bool) {
 	return 0, false
 }
 
+const settingGoalText = "goal_text"
+
 type goalSpec struct {
 	source      goalSource
 	text        string
@@ -33,12 +35,18 @@ type goalSpec struct {
 	promptRunes int
 }
 
-func defaultGoalSpec() goalSpec {
-	return options{}.goalSettings()
+func declareGoal(into *declarations, target *goalSpec) {
+	declare(into, setting{key: "goal_source", fallback: "auto"}, &target.source, parseGoalSource)
+	declare(into, setting{key: settingGoalText}, &target.text, parseTrimmed)
+	declare(into, setting{key: "goal_prompts", fallback: "3"}, &target.prompts, countFrom(1))
+	declare(into, setting{key: "goal_prompt_runes", fallback: "500"}, &target.promptRunes, countFrom(1))
 }
 
-func goalOf(history contracts.History, instruction string) string {
-	return defaultGoalSpec().goal(history, instruction)
+func (s goalSpec) check() error {
+	if s.source == goalSourceFixed && s.text == "" {
+		return &settingError{key: settingGoalText}
+	}
+	return nil
 }
 
 func (s goalSpec) goal(history contracts.History, instruction string) string {

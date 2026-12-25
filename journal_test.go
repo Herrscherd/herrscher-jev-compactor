@@ -18,7 +18,7 @@ func captureDebug(t *testing.T) *bytes.Buffer {
 
 func TestEveryDecisionIsJournaledWithItsReason(t *testing.T) {
 	journal := captureDebug(t)
-	planWith(t, sessionHistory(), map[string]string{settingPinInputs: "parser.go", settingRules: "Grep:prune"})
+	planWith(t, sessionHistory(), map[string]string{"pin_inputs": "parser.go", "rules": "Grep:prune"})
 	lines := strings.Split(strings.TrimSpace(journal.String()), "\n")
 	for _, want := range []string{
 		`msg="jev: call decided" ref=`,
@@ -38,7 +38,7 @@ func TestEveryDecisionIsJournaledWithItsReason(t *testing.T) {
 
 func TestBudgetDemotionIsJournaled(t *testing.T) {
 	journal := captureDebug(t)
-	planWith(t, sessionHistory(), map[string]string{settingRules: "Grep:prune;Bash:prune", settingMaxPruned: "1"})
+	planWith(t, sessionHistory(), map[string]string{"rules": "Grep:prune;Bash:prune", "max_pruned": "1"})
 	if !containsLine(strings.Split(journal.String(), "\n"), "verdict=keep reason=budget") {
 		t.Fatalf("no call demoted by the budget was journaled:\n%s", journal)
 	}
@@ -46,7 +46,7 @@ func TestBudgetDemotionIsJournaled(t *testing.T) {
 
 func TestKeepErrorsIsJournaledAsTheReason(t *testing.T) {
 	journal := captureDebug(t)
-	planWith(t, failedGrep(), map[string]string{settingRules: "Grep:prune", settingKeepErrors: "true"})
+	planWith(t, failedGrep(), map[string]string{"rules": "Grep:prune", "keep_errors": "true"})
 	if !containsLine(strings.Split(journal.String(), "\n"), "verdict=prune_result reason=error") {
 		t.Fatalf("a failed call kept by keep_errors was not journaled as an error:\n%s", journal)
 	}

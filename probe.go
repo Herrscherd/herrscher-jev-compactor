@@ -40,7 +40,7 @@ func (p prober) probe(ctx context.Context, access contracts.ProbeAccess) contrac
 	if err != nil {
 		return unreachable(contracts.HealthDown, reasonInvalidSetting, 0)
 	}
-	client := &jevClient{http: refusingClient(p.http, opts.timeout), endpoint: opts.endpoint, apiKey: opts.apiKey, model: opts.model}
+	client := &jevClient{http: refusingClient(p.http, opts.limits.timeout), access: opts.access}
 	started := time.Now()
 	err = client.ask(ctx, compactionState{History: []historyEntry{}}, make(map[string]question))
 	return verdict(err, time.Since(started))

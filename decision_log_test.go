@@ -30,7 +30,7 @@ func readDecisionLog(t *testing.T, path string) []map[string]any {
 
 func TestDecisionLogWritesOneJSONLinePerDecision(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "decisions.jsonl")
-	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{settingDecisionLog: path, settingRules: "Grep:prune"})
+	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"decision_log": path, "rules": "Grep:prune"})
 	if _, _, err := compactSession(t, stage); err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestDecisionLogWritesOneJSONLinePerDecision(t *testing.T) {
 
 func TestDecisionLogAppendsAcrossCompactions(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "decisions.jsonl")
-	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{settingDecisionLog: path})
+	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"decision_log": path})
 	if _, _, err := compactSession(t, stage); err != nil {
 		t.Fatalf("first Compact: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestDecisionLogAppendsAcrossCompactions(t *testing.T) {
 }
 
 func TestDecisionLogOpenFailureDoesNotFailTheCompaction(t *testing.T) {
-	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{settingDecisionLog: t.TempDir()})
+	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"decision_log": t.TempDir()})
 	result, _, err := compactSession(t, stage)
 	if err != nil {
 		t.Fatalf("Compact with an unopenable decision log: %v", err)
@@ -84,7 +84,7 @@ func TestDecisionLogWriteFailureDoesNotFailTheCompaction(t *testing.T) {
 	if _, err := os.Stat("/dev/full"); err != nil {
 		t.Skip("no /dev/full to make every write fail")
 	}
-	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{settingDecisionLog: "/dev/full"})
+	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"decision_log": "/dev/full"})
 	result, _, err := compactSession(t, stage)
 	if err != nil {
 		t.Fatalf("Compact with failing writes to the decision log: %v", err)
@@ -204,7 +204,7 @@ func TestDecisionLogRestrictsAnExistingFileToItsOwner(t *testing.T) {
 
 func TestDecisionLogTagsEachEntryWithItsCompaction(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "decisions.jsonl")
-	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{settingDecisionLog: path})
+	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"decision_log": path})
 	if _, _, err := compactSession(t, stage); err != nil {
 		t.Fatalf("first Compact: %v", err)
 	}
@@ -229,7 +229,7 @@ func TestDecisionLogTagsEachEntryWithItsCompaction(t *testing.T) {
 
 func TestDecisionLogSaysWhyAShortResultIsKept(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "decisions.jsonl")
-	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{settingDecisionLog: path, settingMinResultChars: "10"})
+	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"decision_log": path, "min_result_chars": "10"})
 	if _, _, err := compactSession(t, stage); err != nil {
 		t.Fatalf("Compact: %v", err)
 	}

@@ -9,12 +9,15 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 )
 
 const (
+	settingAPIKey    = "api_key"
+	typesafeEnv      = "TYPESAFE_API_KEY"
 	maxResponseBytes = 8 << 20
 	errorBodyRunes   = 200
 	redactedMarker   = "[redacted]"
@@ -68,15 +71,42 @@ type jevResponse struct {
 	Answers map[string]jevAnswer `json:"answers"`
 }
 
-type jevClient struct {
-	http     *http.Client
-	endpoint string
+type jevAccess struct {
 	apiKey   string
 	model    string
-	retries  int
-	backoff  time.Duration
-	now      func() time.Time
-	sleep    func(context.Context, time.Duration) error
+	endpoint string
+}
+
+func declareAccess(into *declarations, target *jevAccess) {
+	declare(into, setting{key: settingAPIKey, env: typesafeEnv, required: true}, &target.apiKey, parseText)
+	declare(into, setting{key: "model", fallback: "jev-latest"}, &target.model, parseText)
+	declare(into, setting{key: "endpoint", fallback: "https://api.typesafe.ai/v1/systemone", redacted: true}, &target.endpoint, parseEndpoint)
+}
+
+func parseEndpoint(text string) (string, bool) {
+	parsed, err := url.Parse(text)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
+		return "", false
+	}
+	return parsed.String(), true
+}
+
+type retryPolicy struct {
+	retries int
+	backoff time.Duration
+}
+
+func declareRetryPolicy(into *declarations, target *retryPolicy) {
+	declare(into, setting{key: "retries", fallback: "0"}, &target.retries, countBetween(0, maxRetries))
+	declare(into, setting{key: "retry_backoff", fallback: "1s"}, &target.backoff, parseDelay)
+}
+
+type jevClient struct {
+	http   *http.Client
+	access jevAccess
+	retry  retryPolicy
+	now    func() time.Time
+	sleep  func(context.Context, time.Duration) error
 }
 
 func (c *jevClient) ask(ctx context.Context, state compactionState, questions map[string]question) error {
@@ -84,12 +114,12 @@ func (c *jevClient) ask(ctx context.Context, state compactionState, questions ma
 	if err != nil {
 		return err
 	}
-	_, err = c.post(ctx, body, newSpendLedger(0, 0))
+	_, err = c.post(ctx, body, newSpendLedger(spendCaps{}))
 	return err
 }
 
 func (c *jevClient) body(state compactionState, questions map[string]question) (string, error) {
-	return encodeJSON(jevRequest{Model: c.model, State: state, Questions: questions})
+	return encodeJSON(jevRequest{Model: c.access.model, State: state, Questions: questions})
 }
 
 func (c *jevClient) post(ctx context.Context, body string, spend *spendLedger) (map[string]jevAnswer, error) {
@@ -112,13 +142,13 @@ func (c *jevClient) post(ctx context.Context, body string, spend *spendLedger) (
 
 func (c *jevClient) retryDelay(err error, attempt int) (time.Duration, bool) {
 	var refused *statusError
-	if !errors.As(err, &refused) || !refused.retryable() || attempt >= c.retries {
+	if !errors.As(err, &refused) || !refused.retryable() || attempt >= c.retry.retries {
 		return 0, false
 	}
 	if refused.retryAfter > maxRetryDelay {
 		return 0, false
 	}
-	return max(backoffDelay(c.backoff, attempt), refused.retryAfter), true
+	return max(backoffDelay(c.retry.backoff, attempt), refused.retryAfter), true
 }
 
 func (c *jevClient) wait(ctx context.Context, delay time.Duration) error {
@@ -165,11 +195,11 @@ func sleepContext(ctx context.Context, delay time.Duration) error {
 }
 
 func (c *jevClient) send(ctx context.Context, body string) (map[string]jevAnswer, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewBufferString(body))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.access.endpoint, bytes.NewBufferString(body))
 	if err != nil {
 		return nil, fmt.Errorf("jev: build request: %w", err)
 	}
-	request.Header.Set("Authorization", "Bearer "+c.apiKey)
+	request.Header.Set("Authorization", "Bearer "+c.access.apiKey)
 	request.Header.Set("Content-Type", "application/json")
 	response, err := c.http.Do(request)
 	if err != nil {
@@ -198,10 +228,10 @@ func (c *jevClient) send(ctx context.Context, body string) (map[string]jevAnswer
 }
 
 func (c *jevClient) redacted(text string) string {
-	if c.apiKey == "" {
+	if c.access.apiKey == "" {
 		return text
 	}
-	return strings.ReplaceAll(text, c.apiKey, redactedMarker)
+	return strings.ReplaceAll(text, c.access.apiKey, redactedMarker)
 }
 
 func refusingClient(httpClient *http.Client, timeout time.Duration) *http.Client {

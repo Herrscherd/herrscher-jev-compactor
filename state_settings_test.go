@@ -10,7 +10,7 @@ import (
 )
 
 func parseSetting(key, value string) (options, error) {
-	return parseOptions(contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "key", key: value}})
+	return parseOptions(contracts.PluginConfig{Settings: map[string]string{"api_key": "key", key: value}})
 }
 
 func TestStateInputRunesAreRead(t *testing.T) {
@@ -18,41 +18,43 @@ func TestStateInputRunesAreRead(t *testing.T) {
 		value string
 		want  inputLadder
 	}{
-		{"", defaultInputLadder()},
+		{"", inputLadder{full: 1000, short: 200, line: 60}},
 		{"1000,200,60", inputLadder{full: 1000, short: 200, line: 60}},
 		{"500,100,30", inputLadder{full: 500, short: 100, line: 30}},
 		{"300,300,300", inputLadder{full: 300, short: 300, line: 300}},
 	}
 	for _, tc := range cases {
-		opts, err := parseSetting(settingStateInputRunes, tc.value)
+		opts, err := parseSetting("state_input_runes", tc.value)
 		if err != nil {
 			t.Fatalf("parseSetting(%q): %v", tc.value, err)
 		}
-		if got := opts.stateLadder(); got != tc.want {
-			t.Errorf("stateLadder(%q) = %+v, want %+v", tc.value, got, tc.want)
+		if got := opts.state.ladder; got != tc.want {
+			t.Errorf("ladder(%q) = %+v, want %+v", tc.value, got, tc.want)
 		}
 	}
 }
 
 func TestStateTextLengthsAreRead(t *testing.T) {
+	textHead := func(shape stateShape) int { return shape.textHead }
+	textTail := func(shape stateShape) int { return shape.textTail }
 	cases := []struct {
 		key   string
 		value string
-		read  func(options) int
+		read  func(stateShape) int
 		want  int
 	}{
-		{settingStateTextHead, "", options.stateHead, defaultTextHeadRunes},
-		{settingStateTextHead, "50", options.stateHead, 50},
-		{settingStateTextHead, "0", options.stateHead, 0},
-		{settingStateTextTail, "", options.stateTail, defaultTextTailRunes},
-		{settingStateTextTail, "20", options.stateTail, 20},
+		{"state_text_head", "", textHead, 400},
+		{"state_text_head", "50", textHead, 50},
+		{"state_text_head", "0", textHead, 0},
+		{"state_text_tail", "", textTail, 150},
+		{"state_text_tail", "20", textTail, 20},
 	}
 	for _, tc := range cases {
 		opts, err := parseSetting(tc.key, tc.value)
 		if err != nil {
 			t.Fatalf("parseSetting(%s=%q): %v", tc.key, tc.value, err)
 		}
-		if got := tc.read(opts); got != tc.want {
+		if got := tc.read(opts.state); got != tc.want {
 			t.Errorf("%s=%q reads %d, want %d", tc.key, tc.value, got, tc.want)
 		}
 	}
@@ -68,26 +70,37 @@ func TestStateStagesAreRead(t *testing.T) {
 		{"merge_calls,abridge_texts", []stageKind{stageMerge, stageAbridge}},
 	}
 	for _, tc := range cases {
-		opts, err := parseSetting(settingStateStages, tc.value)
+		opts, err := parseSetting("state_stages", tc.value)
 		if err != nil {
 			t.Fatalf("parseSetting(%q): %v", tc.value, err)
 		}
-		if got := opts.stateStageKinds(); !slices.Equal(got, tc.want) {
-			t.Errorf("stateStageKinds(%q) = %v, want %v", tc.value, got, tc.want)
+		if got := opts.state.stages.kinds(); !slices.Equal(got, tc.want) {
+			t.Errorf("stages(%q) = %v, want %v", tc.value, got, tc.want)
 		}
 	}
 }
 
 func TestStateContextIsRead(t *testing.T) {
-	opts, err := parseSetting(settingStateContext, "a custom context")
+	opts, err := parseSetting("state_context", "a custom context")
 	if err != nil {
 		t.Fatalf("parseSetting: %v", err)
 	}
-	if got := opts.stateContextText(); got != "a custom context" {
-		t.Errorf("stateContextText() = %q, want the configured text", got)
+	if got := opts.state.context; got != "a custom context" {
+		t.Errorf("state context = %q, want the configured text", got)
 	}
-	if got := (options{}).stateContextText(); got != defaultStateContext {
-		t.Errorf("stateContextText() without setting = %q, want the built-in text", got)
+	if got := unsetOptions(t).state.context; got != defaultStateContext {
+		t.Errorf("state context without setting = %q, want the built-in text", got)
+	}
+}
+
+func TestBuiltInStateContextStaysOutOfTheListAndTheSnapshots(t *testing.T) {
+	for _, listed := range settings(newMessages()) {
+		if listed.Key == "state_context" && listed.Default != "" {
+			t.Errorf("listed default of state_context = %q, want none", listed.Default)
+		}
+	}
+	if recorded, found := effectiveSettings(contracts.PluginConfig{})["state_context"]; found {
+		t.Errorf("snapshot records state_context = %q, want nothing when unset", recorded)
 	}
 }
 
@@ -96,14 +109,14 @@ func TestStateSettingsRefuseBadValues(t *testing.T) {
 		key   string
 		value string
 	}{
-		{settingStateInputRunes, "10,20,30"},
-		{settingStateInputRunes, "1000,200"},
-		{settingStateInputRunes, "1000,0,60"},
-		{settingStateInputRunes, "1000,200,lots"},
-		{settingStateTextTail, "-3"},
-		{settingStateStages, "abridge_texts,nope"},
-		{settingStateStages, "leave_out,leave_out"},
-		{settingStateStages, "leave_out,,merge_calls"},
+		{"state_input_runes", "10,20,30"},
+		{"state_input_runes", "1000,200"},
+		{"state_input_runes", "1000,0,60"},
+		{"state_input_runes", "1000,200,lots"},
+		{"state_text_tail", "-3"},
+		{"state_stages", "abridge_texts,nope"},
+		{"state_stages", "leave_out,leave_out"},
+		{"state_stages", "leave_out,,merge_calls"},
 	}
 	for _, tc := range cases {
 		_, err := parseSetting(tc.key, tc.value)
@@ -115,8 +128,8 @@ func TestStateSettingsRefuseBadValues(t *testing.T) {
 
 func TestStateContextReachesTheState(t *testing.T) {
 	history := chattyHistory()
-	opts := testOptions(defaultMaxStateTokens)
-	opts.stateContext = "a custom context"
+	opts := testOptions(t, declaredStateTokens)
+	opts.state.context = "a custom context"
 	fitted, err := fitState(history, collectCalls(history, 1), "goal", opts)
 	if err != nil {
 		t.Fatalf("fitState: %v", err)
@@ -151,7 +164,7 @@ func TestStateStagesRunOnlyTheConfiguredOnes(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			opts, err := parseSetting(settingStateStages, tc.stages)
+			opts, err := parseSetting("state_stages", tc.stages)
 			if err != nil {
 				t.Fatalf("parseSetting: %v", err)
 			}
@@ -165,11 +178,10 @@ func TestStateStagesRunOnlyTheConfiguredOnes(t *testing.T) {
 
 func sweepStages(t *testing.T, history contracts.History, opts options, allowed []string) map[string]bool {
 	t.Helper()
-	opts.preserveRecent = 1
-	opts.maxRequestTokens = defaultMaxRequestTokens
+	opts.preserve.recent = 1
 	seen := make(map[string]bool)
-	for budget := defaultMaxStateTokens; budget > 0; budget -= 25 {
-		opts.maxStateTokens = budget
+	for budget := declaredStateTokens; budget > 0; budget -= 25 {
+		opts.limits.stateTokens = budget
 		fitted, err := fitState(history, collectCalls(history, 1), "goal", opts)
 		if errors.Is(err, ErrHistoryTooLarge) {
 			break
