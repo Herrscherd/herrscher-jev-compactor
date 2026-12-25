@@ -189,12 +189,13 @@ func checkReplaySettings(cfg contracts.PluginConfig) error {
 	if _, given := cfg.Settings[settingAPIKey]; given {
 		return fmt.Errorf("%w: %s: %w", ErrInvalidSetting, settingAPIKey, errReplayAPIKey)
 	}
-	declared := make(map[string]bool)
-	for _, setting := range settings(newMessages()) {
-		declared[setting.Key] = true
+	declared := settings(newMessages())
+	known := make(map[string]bool, len(declared))
+	for index := range declared {
+		known[declared[index].Key] = true
 	}
 	for _, key := range slices.Sorted(maps.Keys(cfg.Settings)) {
-		if !declared[key] {
+		if !known[key] {
 			return fmt.Errorf("%w: %q is not a setting of the stage", ErrInvalidSetting, key)
 		}
 	}
@@ -326,8 +327,10 @@ func prepareSnapshotDir(dir string) error {
 }
 
 func effectiveSettings(cfg contracts.PluginConfig, texts *messages) map[string]string {
-	effective := make(map[string]string)
-	for _, setting := range settings(texts) {
+	declared := settings(texts)
+	effective := make(map[string]string, len(declared))
+	for index := range declared {
+		setting := &declared[index]
 		if setting.Key == settingAPIKey || setting.Key == settingReplayDir {
 			continue
 		}
