@@ -331,7 +331,7 @@ func effectiveSettings(cfg contracts.PluginConfig) map[string]string {
 		if declared.key == settingAPIKey || declared.key == settingReplayDir {
 			continue
 		}
-		if value := orDefault(cfg.Get(declared.key), declared.fallback); value != "" {
+		if value := orDefault(cfg.Get(declared.key), declared.listedFallback()); value != "" {
 			effective[declared.key] = value
 		}
 	}

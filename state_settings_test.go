@@ -93,6 +93,17 @@ func TestStateContextIsRead(t *testing.T) {
 	}
 }
 
+func TestBuiltInStateContextStaysOutOfTheListAndTheSnapshots(t *testing.T) {
+	for _, listed := range settings(newMessages()) {
+		if listed.Key == "state_context" && listed.Default != "" {
+			t.Errorf("listed default of state_context = %q, want none", listed.Default)
+		}
+	}
+	if recorded, found := effectiveSettings(contracts.PluginConfig{})["state_context"]; found {
+		t.Errorf("snapshot records state_context = %q, want nothing when unset", recorded)
+	}
+}
+
 func TestStateSettingsRefuseBadValues(t *testing.T) {
 	cases := []struct {
 		key   string

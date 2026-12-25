@@ -28,7 +28,7 @@ func declareStateShape(into *declarations, target *stateShape) {
 	declare(into, setting{key: "state_input_runes", fallback: "1000,200,60"}, &target.ladder, parseInputLadder)
 	declare(into, setting{key: "state_text_head", fallback: "400"}, &target.textHead, countFrom(0))
 	declare(into, setting{key: "state_text_tail", fallback: "150"}, &target.textTail, countFrom(0))
-	declare(into, setting{key: "state_context", builtIn: defaultStateContext}, &target.context, parseText)
+	declare(into, setting{key: "state_context", fallback: defaultStateContext, unlisted: true}, &target.context, parseText)
 	declare(into, setting{key: "state_stages", fallback: defaultStageOrder().String()}, &target.stages, parseStageOrder)
 }
 

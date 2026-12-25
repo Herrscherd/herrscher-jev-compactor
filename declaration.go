@@ -21,17 +21,20 @@ type setting struct {
 	key      string
 	env      string
 	fallback string
-	builtIn  string
 	required bool
 	redacted bool
+	unlisted bool
 }
 
 func (s setting) variable() string {
 	return orDefault(s.env, envPrefix+strings.ToUpper(s.key))
 }
 
-func (s setting) textIn(cfg contracts.PluginConfig) string {
-	return orDefault(orDefault(cfg.Get(s.key), s.fallback), s.builtIn)
+func (s setting) listedFallback() string {
+	if s.unlisted {
+		return ""
+	}
+	return s.fallback
 }
 
 func (s setting) refused(value string) error {
@@ -68,7 +71,7 @@ func declareFlag(into *declarations, declared setting, target *bool) {
 
 func readSettings(all declarations, cfg contracts.PluginConfig) error {
 	for _, declared := range all {
-		text := declared.textIn(cfg)
+		text := orDefault(cfg.Get(declared.key), declared.fallback)
 		if text != "" && !declared.read(text) {
 			return declared.refused(text)
 		}
@@ -83,7 +86,7 @@ func describeSettings(all declarations, texts *messages) []contracts.Setting {
 			Key:      declared.key,
 			Env:      declared.variable(),
 			Help:     texts.english(helpPrefix+declared.key, nil),
-			Default:  declared.fallback,
+			Default:  declared.listedFallback(),
 			Required: declared.required,
 		})
 	}
