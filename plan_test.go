@@ -48,7 +48,7 @@ func TestBatchCallsRefusesAStateWithNoRoomLeft(t *testing.T) {
 	if _, err := batchCalls(calls, 1000, 1000); !errors.Is(err, ErrNoRoomForQuestions) {
 		t.Fatalf("batchCalls error = %v, want ErrNoRoomForQuestions", err)
 	}
-	batches, err := batchCalls(calls, 0, defaultMaxRequestTokens)
+	batches, err := batchCalls(calls, 0, declaredRequestTokens)
 	if err != nil || len(batches) != 1 {
 		t.Fatalf("batchCalls = %v, %v, want one batch", batches, err)
 	}

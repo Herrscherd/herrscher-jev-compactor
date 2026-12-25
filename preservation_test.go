@@ -68,9 +68,9 @@ func TestPreservationSettingsAreRead(t *testing.T) {
 		turns  int
 	}{
 		{"defaults", nil, true, 0, 0},
-		{"first off", map[string]string{settingPreserveFirst: "false"}, false, 0, 0},
-		{"first on", map[string]string{settingPreserveFirst: "true"}, true, 0, 0},
-		{"tokens and turns", map[string]string{settingPreserveRecentBudget: "500", settingPreserveTurns: "2"}, true, 500, 2},
+		{"first off", map[string]string{"preserve_first": "false"}, false, 0, 0},
+		{"first on", map[string]string{"preserve_first": "true"}, true, 0, 0},
+		{"tokens and turns", map[string]string{"preserve_recent_tokens": "500", "preserve_turns": "2"}, true, 500, 2},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -78,9 +78,9 @@ func TestPreservationSettingsAreRead(t *testing.T) {
 			if err != nil {
 				t.Fatalf("parseOptions: %v", err)
 			}
-			keep := opts.preservation()
+			keep := opts.preserve
 			if keep.first != tc.first || keep.recentTokens != tc.tokens || keep.turns != tc.turns {
-				t.Errorf("preservation() = %+v, want first %v, tokens %d, turns %d", keep, tc.first, tc.tokens, tc.turns)
+				t.Errorf("preserve = %+v, want first %v, tokens %d, turns %d", keep, tc.first, tc.tokens, tc.turns)
 			}
 		})
 	}
@@ -88,11 +88,11 @@ func TestPreservationSettingsAreRead(t *testing.T) {
 
 func TestPreservationSettingsRefuseBadValues(t *testing.T) {
 	cases := []map[string]string{
-		{settingPreserveFirst: "maybe"},
-		{settingPreserveRecentBudget: "-1"},
-		{settingPreserveRecentBudget: "lots"},
-		{settingPreserveTurns: "-2"},
-		{settingPreserveTurns: "two"},
+		{"preserve_first": "maybe"},
+		{"preserve_recent_tokens": "-1"},
+		{"preserve_recent_tokens": "lots"},
+		{"preserve_turns": "-2"},
+		{"preserve_turns": "two"},
 	}
 	for _, pairs := range cases {
 		_, err := parseGoalSettings(t, pairs)

@@ -41,11 +41,11 @@ func TestIncludeEmptyResultsLetsJevJudgeAnEmptyCall(t *testing.T) {
 		{Role: contracts.RoleUser},
 		{Role: contracts.RoleAssistant, Calls: []contracts.HistoryCall{{ID: "toolu_empty", Tool: "Bash", Input: `{}`}}},
 	}}
-	edits, _ := planWith(t, history, map[string]string{settingRules: "Bash:prune", settingPreserveRecent: "0"})
+	edits, _ := planWith(t, history, map[string]string{"rules": "Bash:prune", "preserve_recent": "0"})
 	if _, pruned := editOf(edits, "toolu_empty"); pruned {
 		t.Fatalf("an empty call was judged without include_empty_results: %+v", edits)
 	}
-	edits, _ = planWith(t, history, map[string]string{settingRules: "Bash:prune", settingPreserveRecent: "0", settingIncludeEmpty: "true"})
+	edits, _ = planWith(t, history, map[string]string{"rules": "Bash:prune", "preserve_recent": "0", "include_empty_results": "true"})
 	if _, pruned := editOf(edits, "toolu_empty"); !pruned {
 		t.Fatalf("an empty call was not judged with include_empty_results: %+v", edits)
 	}

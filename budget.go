@@ -7,10 +7,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-const (
-	ruleDecided = -1
-	fullShare   = 1
-)
+const ruleDecided = -1
 
 type plannedEdit struct {
 	edit    contracts.HistoryEdit
@@ -23,12 +20,16 @@ type budget struct {
 	maxRemovedShare float64
 }
 
+func declareBudget(into *declarations, target *budget) {
+	declare(into, setting{key: "max_pruned", fallback: noLimit}, &target.maxPruned, countFrom(0))
+	declare(into, setting{key: "max_removed_share", fallback: "1"}, &target.maxRemovedShare, parseShare)
+}
+
 func (b budget) exceeded(pruned, removed, historySize int) bool {
 	if b.maxPruned > 0 && pruned > b.maxPruned {
 		return true
 	}
-	share := orDefault(b.maxRemovedShare, fullShare)
-	return float64(removed) > share*float64(historySize)
+	return float64(removed) > b.maxRemovedShare*float64(historySize)
 }
 
 func fitBudget(planned []plannedEdit, limits budget, historySize int) []contracts.HistoryEdit {

@@ -10,28 +10,24 @@ import (
 )
 
 func TestReductionUnitDefaultsToCharacters(t *testing.T) {
-	opts, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "key"}})
+	opts, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{"api_key": "key"}})
 	if err != nil {
 		t.Fatalf("parseOptions: %v", err)
 	}
-	if opts.measureUnit() != unitCharacters {
-		t.Fatalf("measureUnit = %v, want characters", opts.measureUnit())
-	}
-	var zero options
-	if zero.measureUnit() != unitCharacters {
-		t.Fatalf("zero options measureUnit = %v, want characters", zero.measureUnit())
+	if opts.reduction.unit != unitCharacters {
+		t.Fatalf("reduction unit = %v, want characters", opts.reduction.unit)
 	}
 }
 
 func TestReductionUnitReadsTheTwoUnitsAndRefusesOthers(t *testing.T) {
-	opts, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "key", settingReductionUnit: "tokens"}})
+	opts, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{"api_key": "key", "reduction_unit": "tokens"}})
 	if err != nil {
 		t.Fatalf("parseOptions: %v", err)
 	}
-	if opts.measureUnit() != unitEstimated {
-		t.Fatalf("measureUnit = %v, want estimated", opts.measureUnit())
+	if opts.reduction.unit != unitEstimated {
+		t.Fatalf("reduction unit = %v, want estimated", opts.reduction.unit)
 	}
-	_, err = parseOptions(contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "key", settingReductionUnit: "words"}})
+	_, err = parseOptions(contracts.PluginConfig{Settings: map[string]string{"api_key": "key", "reduction_unit": "words"}})
 	if !errors.Is(err, ErrInvalidSetting) {
 		t.Fatalf("parseOptions(reduction_unit=words) error = %v, want ErrInvalidSetting", err)
 	}
@@ -41,7 +37,7 @@ func TestReductionUnitTokensMeasuresTheTargetInTokens(t *testing.T) {
 	outcome := contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 0}
 	history := sessionHistory()
 
-	chars := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{settingMinReduction: "0.9"})
+	chars := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"min_reduction": "0.9"})
 	charEditor := &fakeHistory{history: history, outcome: outcome}
 	charResult, err := chars.Compact(t.Context(), contracts.CompactRequest{History: charEditor}, nil)
 	if err != nil {
@@ -51,7 +47,7 @@ func TestReductionUnitTokensMeasuresTheTargetInTokens(t *testing.T) {
 		t.Fatalf("characters: Done = false, want the outcome's characters to reach 0.9")
 	}
 
-	tokens := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{settingMinReduction: "0.9", settingReductionUnit: "tokens"})
+	tokens := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"min_reduction": "0.9", "reduction_unit": "tokens"})
 	tokenEditor := &fakeHistory{history: history, outcome: outcome}
 	tokenResult, err := tokens.Compact(t.Context(), contracts.CompactRequest{History: tokenEditor}, nil)
 	if err != nil {
@@ -69,13 +65,13 @@ func prunedSessionHistory() contracts.History {
 	history := sessionHistory()
 	long := strings.Repeat("line of output\n", 100)
 	calls := history.Messages[1].Calls
-	calls[1].Result = long[:defaultTruncateHead] + "\n" + fmt.Sprintf(prunedResultNote, runeCount(long[defaultTruncateHead:]))
+	calls[1].Result = long[:declaredTruncateHead] + "\n" + fmt.Sprintf(prunedResultNote, runeCount(long[declaredTruncateHead:]))
 	calls[2].Result = prunedCallNote
 	return history
 }
 
 func TestReductionUnitTokensReachesATargetItsPlanMeets(t *testing.T) {
-	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{settingMinReduction: "0.2", settingReductionUnit: "tokens"})
+	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"min_reduction": "0.2", "reduction_unit": "tokens"})
 	after := prunedSessionHistory()
 	editor := &fakeHistory{history: sessionHistory(), afterPrune: &after, outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
 	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
@@ -89,7 +85,7 @@ func TestReductionUnitTokensReachesATargetItsPlanMeets(t *testing.T) {
 
 func TestRevertInTokensLeavesTheHistoryWhenNoPruningCouldReachTheTarget(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
-	stage := newTestCompactor(t, server, map[string]string{settingOnShort: "revert", settingMinReduction: "0.9", settingReductionUnit: "tokens"})
+	stage := newTestCompactor(t, server, map[string]string{"on_short": "revert", "min_reduction": "0.9", "reduction_unit": "tokens"})
 	editor := &fakeHistory{history: sessionHistory()}
 	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
 	if err != nil {
@@ -104,7 +100,7 @@ func TestRevertInTokensLeavesTheHistoryWhenNoPruningCouldReachTheTarget(t *testi
 }
 
 func TestEstimatedReductionSaysItIsAnEstimate(t *testing.T) {
-	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{settingMinReduction: "0.2", settingReductionUnit: "tokens"})
+	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"min_reduction": "0.2", "reduction_unit": "tokens"})
 	editor := &fakeHistory{
 		history:       sessionHistory(),
 		outcome:       contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600},

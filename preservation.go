@@ -9,6 +9,16 @@ type preservation struct {
 	turns        int
 }
 
+func declarePreservedCount(into *declarations, target *preservation) {
+	declare(into, setting{key: "preserve_recent", fallback: "6"}, &target.recent, countFrom(0))
+}
+
+func declarePreservedParts(into *declarations, target *preservation) {
+	declareFlag(into, setting{key: "preserve_first", fallback: "true"}, &target.first)
+	declare(into, setting{key: "preserve_recent_tokens", fallback: noLimit}, &target.recentTokens, countFrom(0))
+	declare(into, setting{key: "preserve_turns", fallback: noLimit}, &target.turns, countFrom(0))
+}
+
 func (p preservation) pinnedMessages(messages []contracts.HistoryMessage) []bool {
 	pinned := make([]bool, len(messages))
 	for index := range messages {

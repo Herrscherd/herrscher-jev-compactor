@@ -100,7 +100,7 @@ func newTestCompactor(t *testing.T, server http.Handler, settings map[string]str
 	t.Helper()
 	tls := httptest.NewTLSServer(server)
 	t.Cleanup(tls.Close)
-	values := map[string]string{settingAPIKey: "test-key", settingEndpoint: tls.URL, settingPreserveRecent: "1"}
+	values := map[string]string{"api_key": "test-key", "endpoint": tls.URL, "preserve_recent": "1"}
 	for key, value := range settings {
 		values[key] = value
 	}
@@ -146,7 +146,7 @@ func TestCompactPrunesWhatJevLetsGoAndStopsTheStack(t *testing.T) {
 		t.Fatalf("Compact: %v", err)
 	}
 	want := []contracts.HistoryEdit{
-		{CallID: "toolu_head", Action: contracts.PruneResult, KeepChars: defaultTruncateHead},
+		{CallID: "toolu_head", Action: contracts.PruneResult, KeepChars: declaredTruncateHead},
 		{CallID: "toolu_gone", Action: contracts.PruneCall},
 	}
 	if len(editor.pruned) != 1 || !slices.Equal(editor.pruned[0], want) {
@@ -162,7 +162,7 @@ func TestCompactPrunesWhatJevLetsGoAndStopsTheStack(t *testing.T) {
 	if asked := server.askedQuestions(); !slices.Equal(asked, wantAsked) {
 		t.Fatalf("asked %v, want %v: the pinned call t5 must not be asked", asked, wantAsked)
 	}
-	if server.auth[0] != "Bearer test-key" || server.requests[0].Model != defaultModel {
+	if server.auth[0] != "Bearer test-key" || server.requests[0].Model != declaredModel {
 		t.Fatalf("request auth %q model %q", server.auth[0], server.requests[0].Model)
 	}
 	if goal := server.requests[0].State.Goal; goal != "fix the parser\nnow the lexer" {
@@ -211,7 +211,7 @@ func TestCompactWithoutAHistoryEditorSkipsWithoutCallingJev(t *testing.T) {
 
 func TestCompactWithOnlyPinnedCallsPrunesNothing(t *testing.T) {
 	server := &fakeJev{}
-	stage := newTestCompactor(t, server, map[string]string{settingPreserveRecent: "10"})
+	stage := newTestCompactor(t, server, map[string]string{"preserve_recent": "10"})
 	editor := &fakeHistory{history: sessionHistory()}
 	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
 	if err != nil || result.Done || len(editor.pruned) != 0 || len(server.requests) != 0 {
@@ -239,8 +239,8 @@ func TestCompactFallsBackToTheNextStageWhenJevFails(t *testing.T) {
 		"malformed":       {server: http.HandlerFunc(malformedJev), want: ErrJevMalformed},
 		"missing answer":  {server: &fakeJev{answers: map[string]float64{"call_t1": 1}}, want: ErrJevMissingAnswer},
 		"redirected":      {server: http.HandlerFunc(redirectingJev), want: ErrJevRedirected},
-		"history too big": {server: &fakeJev{}, tune: func(o *options) { o.maxStateTokens = 10 }, want: ErrHistoryTooLarge},
-		"no room":         {server: &fakeJev{}, tune: func(o *options) { o.maxRequestTokens = 1 }, want: ErrNoRoomForQuestions},
+		"history too big": {server: &fakeJev{}, tune: func(o *options) { o.limits.stateTokens = 10 }, want: ErrHistoryTooLarge},
+		"no room":         {server: &fakeJev{}, tune: func(o *options) { o.limits.requestTokens = 1 }, want: ErrNoRoomForQuestions},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -316,7 +316,7 @@ func TestAskAllReportsTheRefusalNotTheCancelledBatch(t *testing.T) {
 	})
 	stage := newTestCompactor(t, slowThenRefused, nil)
 	calls := collectCalls(sessionHistory(), 1)
-	_, err := stage.askAll(t.Context(), compactionState{}, [][]toolCall{{calls[0]}, {calls[1]}}, newSpendLedger(0, 0))
+	_, err := stage.askAll(t.Context(), compactionState{}, [][]toolCall{{calls[0]}, {calls[1]}}, newSpendLedger(spendCaps{}))
 	if !errors.Is(err, ErrJevRefused) {
 		t.Fatalf("askAll error = %v, want ErrJevRefused", err)
 	}
@@ -348,7 +348,7 @@ func TestCompactSplitsTheQuestionsAcrossRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stage.opts.maxRequestTokens = fitted.tokens + requestOverheadTokens + 2*estimateTokens(encoded) + 10
+	stage.opts.limits.requestTokens = fitted.tokens + requestOverheadTokens + 2*estimateTokens(encoded) + 10
 	editor := &fakeHistory{history: history, outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 10, CharsAfter: 1}}
 	if _, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil); err != nil {
 		t.Fatalf("Compact: %v", err)

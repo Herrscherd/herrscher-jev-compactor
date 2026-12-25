@@ -62,22 +62,19 @@ func newCompactor(cfg contracts.PluginConfig, texts *messages, httpClient *http.
 		return nil, err
 	}
 	var cache *keepCache
-	if opts.incremental {
+	if opts.policy.incremental {
 		cache = newKeepCache()
 	}
 	return &compactor{
 		opts:     opts,
 		cache:    cache,
-		settings: effectiveSettings(cfg, texts),
+		settings: effectiveSettings(cfg),
 		client: &jevClient{
-			http:     refusingClient(httpClient, opts.timeout),
-			endpoint: opts.endpoint,
-			apiKey:   opts.apiKey,
-			model:    opts.model,
-			retries:  opts.retries,
-			backoff:  opts.retryBackoff,
-			now:      time.Now,
-			sleep:    sleepContext,
+			http:   refusingClient(httpClient, opts.limits.timeout),
+			access: opts.access,
+			retry:  opts.retry,
+			now:    time.Now,
+			sleep:  sleepContext,
 		},
 		texts: texts,
 	}, nil
@@ -98,7 +95,7 @@ func (c *compactor) Compact(ctx context.Context, req contracts.CompactRequest, _
 	}
 	before := toolRunes(history)
 	run.chars(before, before)
-	journal := openDecisionLog(c.opts.decisionLog)
+	journal := openDecisionLog(c.opts.records.decisionLog)
 	report, err := c.plan(ctx, history, req, journal)
 	run.examine(report)
 	c.capture(history, report)
@@ -118,7 +115,7 @@ func (c *compactor) Compact(ctx context.Context, req contracts.CompactRequest, _
 		return c.reverted(run, report, noteReverted, decision.share), nil
 	case planApply:
 	}
-	if c.opts.dryRun {
+	if c.opts.reduction.dryRun {
 		run.reduce(report, before, before-report.removed.runes)
 		note := c.noteWith(report, noteDryRun, map[string]any{countParam: len(report.edits)})
 		return run.finish(contracts.CompactResult{Note: note}, contracts.CompactDryRun), nil
@@ -167,7 +164,7 @@ func (c *compactor) nothingToPrune(run *compactRun, report planReport) contracts
 }
 
 func (c *compactor) reductionMeasured(ctx context.Context, editor contracts.HistoryEditor, outcome contracts.PruneOutcome, history contracts.History, report planReport) (float64, bool) {
-	if c.opts.measureUnit() != unitEstimated {
+	if c.opts.reduction.unit != unitEstimated {
 		return reductionOf(outcome, textRunes(history)), false
 	}
 	after, err := editor.ReadHistory(ctx)
@@ -175,13 +172,13 @@ func (c *compactor) reductionMeasured(ctx context.Context, editor contracts.Hist
 		slog.Warn("jev: history not read after the prune, the planned reduction is reported", "err", err)
 		return c.plannedShare(report, history), true
 	}
-	unit := c.opts.measureUnit()
+	unit := c.opts.reduction.unit
 	return shareOf(unit.historySize(history)-unit.historySize(after), unit.historySize(history)), false
 }
 
 func (c *compactor) reverted(run *compactRun, report planReport, key string, reduction float64) contracts.CompactResult {
-	slog.Debug("jev: short of the target, history left as it was", "reason", key, "reduction", reduction, "target", c.opts.minReduction)
-	params := map[string]any{"Percent": wholePercent(reduction), "Target": wholePercent(c.opts.minReduction)}
+	slog.Debug("jev: short of the target, history left as it was", "reason", key, "reduction", reduction, "target", c.opts.reduction.minimum)
+	params := map[string]any{"Percent": wholePercent(reduction), "Target": wholePercent(c.opts.reduction.minimum)}
 	return run.finish(contracts.CompactResult{Note: c.noteWith(report, key, params)}, contracts.CompactSkipped)
 }
 
@@ -233,10 +230,10 @@ func (c *compactor) result(run *compactRun, report planReport, outcome contracts
 		"Percent":   wholePercent(reduction),
 	}
 	key, done := notePruned, true
-	if reduction < c.opts.minReduction {
+	if reduction < c.opts.reduction.minimum {
 		key, done = notePrunedShort, false
-		params["Target"] = wholePercent(c.opts.minReduction)
-		if c.opts.shortRule() == onShortDone {
+		params["Target"] = wholePercent(c.opts.reduction.minimum)
+		if c.opts.reduction.onShort == onShortDone {
 			key, done = notePrunedStopped, true
 		}
 	}
@@ -287,7 +284,7 @@ func (c *compactor) askAll(ctx context.Context, state compactionState, batches [
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	results := make([]map[string]callAnswer, len(batches))
-	slots := make(chan struct{}, c.opts.parallelism())
+	slots := make(chan struct{}, c.opts.limits.parallel)
 	var (
 		wg        sync.WaitGroup
 		firstFail sync.Once

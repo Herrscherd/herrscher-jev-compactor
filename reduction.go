@@ -1,13 +1,60 @@
 package jev
 
 import (
+	"strconv"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
+const settingMinReduction = "min_reduction"
+
+type reductionTarget struct {
+	minimum float64
+	onShort onShort
+	unit    reductionUnit
+	dryRun  bool
+}
+
+func declareMinReduction(into *declarations, target *reductionTarget) {
+	declare(into, setting{key: settingMinReduction, fallback: "0.25"}, &target.minimum, parseRatio)
+}
+
+func declareReductionHandling(into *declarations, target *reductionTarget) {
+	declare(into, setting{key: "on_short", fallback: keepName}, &target.onShort, parseOnShort)
+	declare(into, setting{key: "reduction_unit", fallback: unitNameCharacters}, &target.unit, parseReductionUnit)
+	declareFlag(into, setting{key: "dry_run", fallback: switchedOff}, &target.dryRun)
+}
+
+func (t reductionTarget) checkWithin(limits budget) error {
+	if t.minimum > limits.maxRemovedShare {
+		return &settingError{key: settingMinReduction, value: strconv.FormatFloat(t.minimum, 'f', -1, 64)}
+	}
+	return nil
+}
+
+func (t reductionTarget) revertsShort() bool { return t.onShort == onShortRevert }
+
+type onShort uint8
+
 const (
-	unitNameCharacters = "characters"
-	unitNameEstimated  = "tokens"
+	onShortKeep onShort = iota + 1
+	onShortDone
+	onShortRevert
 )
+
+func parseOnShort(text string) (onShort, bool) {
+	switch text {
+	case keepName:
+		return onShortKeep, true
+	case "done":
+		return onShortDone, true
+	case "revert":
+		return onShortRevert, true
+	}
+	return 0, false
+}
+
+const unitNameCharacters = "characters"
 
 type reductionUnit uint8
 
@@ -20,7 +67,7 @@ func parseReductionUnit(text string) (reductionUnit, bool) {
 	switch text {
 	case unitNameCharacters:
 		return unitCharacters, true
-	case unitNameEstimated:
+	case "tokens":
 		return unitEstimated, true
 	}
 	return 0, false

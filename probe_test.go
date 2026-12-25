@@ -22,7 +22,7 @@ func probeServer(t *testing.T, server http.Handler, access contracts.ProbeAccess
 	t.Helper()
 	tls := httptest.NewTLSServer(server)
 	t.Cleanup(tls.Close)
-	values := map[string]string{settingEndpoint: tls.URL}
+	values := map[string]string{"endpoint": tls.URL}
 	for key, value := range access.Config.Settings {
 		values[key] = value
 	}
@@ -31,7 +31,7 @@ func probeServer(t *testing.T, server http.Handler, access contracts.ProbeAccess
 }
 
 func keyed(key string) contracts.ProbeAccess {
-	return contracts.ProbeAccess{Config: contracts.PluginConfig{Settings: map[string]string{settingAPIKey: key}}}
+	return contracts.ProbeAccess{Config: contracts.PluginConfig{Settings: map[string]string{"api_key": key}}}
 }
 
 func reason(report contracts.ProbeReport) string {
@@ -148,7 +148,7 @@ func TestProbeTimeoutIsDegraded(t *testing.T) {
 	t.Cleanup(tls.Close)
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
-	access := contracts.ProbeAccess{Config: contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "key", settingEndpoint: tls.URL}}}
+	access := contracts.ProbeAccess{Config: contracts.PluginConfig{Settings: map[string]string{"api_key": "key", "endpoint": tls.URL}}}
 	report := testProber(tls.Client()).probe(ctx, access)
 	if report.State != contracts.HealthDegraded || report.Detail.Code != contracts.CodeHealthUnreachable || reason(report) != reasonTimeout {
 		t.Fatalf("probe = %+v, want degraded timeout", report)
@@ -162,7 +162,7 @@ func TestProbeCanceledIsDegraded(t *testing.T) {
 	t.Cleanup(tls.Close)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	access := contracts.ProbeAccess{Config: contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "key", settingEndpoint: tls.URL}}}
+	access := contracts.ProbeAccess{Config: contracts.PluginConfig{Settings: map[string]string{"api_key": "key", "endpoint": tls.URL}}}
 	report := testProber(tls.Client()).probe(ctx, access)
 	if report.State != contracts.HealthDegraded || reason(report) != reasonCanceled {
 		t.Fatalf("probe = %+v, want degraded canceled", report)
@@ -179,8 +179,8 @@ func TestProbeUnansweredEndpointIsDown(t *testing.T) {
 		reason string
 	}{
 		"redirect":          {report: probeServer(t, redirecting, keyed("key")), reason: reasonRedirect},
-		"closed":            {report: testProber(closed.Client()).probe(t.Context(), contracts.ProbeAccess{Config: contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "key", settingEndpoint: closed.URL}}}), reason: reasonConnectionFailed},
-		"plain http config": {report: testProber(nil).probe(t.Context(), contracts.ProbeAccess{Config: contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "key", settingEndpoint: "http://jev.test"}}}), reason: "invalid setting endpoint"},
+		"closed":            {report: testProber(closed.Client()).probe(t.Context(), contracts.ProbeAccess{Config: contracts.PluginConfig{Settings: map[string]string{"api_key": "key", "endpoint": closed.URL}}}), reason: reasonConnectionFailed},
+		"plain http config": {report: testProber(nil).probe(t.Context(), contracts.ProbeAccess{Config: contracts.PluginConfig{Settings: map[string]string{"api_key": "key", "endpoint": "http://jev.test"}}}), reason: "invalid setting endpoint"},
 	}
 	for name, tc := range cases {
 		if tc.report.State != contracts.HealthDown || tc.report.Detail.Code != contracts.CodeHealthUnreachable || reason(tc.report) != tc.reason {

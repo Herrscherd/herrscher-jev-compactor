@@ -57,7 +57,7 @@ func TestCompactStatsReportTheOutcomeOfEachPath(t *testing.T) {
 		},
 		"short stops the stack when on_short is done": {
 			server:   &fakeJev{answers: sessionAnswers()},
-			settings: map[string]string{settingOnShort: "done"},
+			settings: map[string]string{"on_short": "done"},
 			history:  &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 1, CharsBefore: 1000, CharsAfter: 900}},
 			want: contracts.CompactStats{
 				Stage: compactorKind, Outcome: contracts.CompactDone, Calls: 5, Kept: 3, Truncated: 1, Pruned: 1,
@@ -66,7 +66,7 @@ func TestCompactStatsReportTheOutcomeOfEachPath(t *testing.T) {
 		},
 		"dry run changes nothing and reports the projection": {
 			server:   &fakeJev{answers: sessionAnswers()},
-			settings: map[string]string{settingDryRun: "true"},
+			settings: map[string]string{"dry_run": "true"},
 			history:  &fakeHistory{history: sessionHistory()},
 			want: contracts.CompactStats{
 				Stage: compactorKind, Outcome: contracts.CompactDryRun, Calls: 5, Kept: 3, Truncated: 1, Pruned: 1,
@@ -75,7 +75,7 @@ func TestCompactStatsReportTheOutcomeOfEachPath(t *testing.T) {
 		},
 		"skipped when every call is pinned": {
 			server:   &fakeJev{},
-			settings: map[string]string{settingPreserveRecent: "10"},
+			settings: map[string]string{"preserve_recent": "10"},
 			history:  &fakeHistory{history: sessionHistory()},
 			want: contracts.CompactStats{
 				Stage: compactorKind, Outcome: contracts.CompactSkipped, Calls: 5, Kept: 5, Pinned: 5,
@@ -158,7 +158,7 @@ func TestCompactStatsMeasureTheRequestAndTheTokensRemoved(t *testing.T) {
 		t.Fatalf("Compact: %v", err)
 	}
 	long := strings.Repeat("line of output\n", 100)
-	cut := long[defaultTruncateHead:]
+	cut := long[declaredTruncateHead:]
 	wantTokensRemoved := estimateTokens(cut) - estimateTokens("\n"+fmt.Sprintf(prunedResultNote, runeCount(cut))) +
 		estimateTokens(long) - estimateTokens(prunedCallNote)
 	if got := result.Stats.TokensRemoved; got != wantTokensRemoved {
@@ -186,7 +186,7 @@ func TestCompactStatsReportTheStateJevRead(t *testing.T) {
 }
 
 func TestCompactStatsReportNoStateWhenTheCapStopsTheFirstRequest(t *testing.T) {
-	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{settingMaxSent: "1"})
+	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"max_sent_tokens": "1"})
 	editor := &fakeHistory{history: sessionHistory()}
 	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
 	if err != nil {

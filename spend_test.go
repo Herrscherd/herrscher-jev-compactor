@@ -9,7 +9,7 @@ import (
 )
 
 func TestSpendLedgerStopsAtTheRequestCap(t *testing.T) {
-	ledger := newSpendLedger(2, 0)
+	ledger := newSpendLedger(spendCaps{requests: 2})
 	for range 2 {
 		if err := ledger.reserve(1); err != nil {
 			t.Fatalf("reserve under the cap: %v", err)
@@ -24,7 +24,7 @@ func TestSpendLedgerStopsAtTheRequestCap(t *testing.T) {
 }
 
 func TestSpendLedgerStopsAtTheTokenCap(t *testing.T) {
-	ledger := newSpendLedger(0, 10)
+	ledger := newSpendLedger(spendCaps{tokens: 10})
 	if err := ledger.reserve(6); err != nil {
 		t.Fatalf("reserve(6): %v", err)
 	}
@@ -40,7 +40,7 @@ func TestSpendLedgerStopsAtTheTokenCap(t *testing.T) {
 }
 
 func TestSpendLedgerWithoutCapsCountsEverything(t *testing.T) {
-	ledger := newSpendLedger(0, 0)
+	ledger := newSpendLedger(spendCaps{})
 	for range 50 {
 		if err := ledger.reserve(1000); err != nil {
 			t.Fatalf("reserve without a cap: %v", err)
@@ -54,7 +54,7 @@ func TestSpendLedgerWithoutCapsCountsEverything(t *testing.T) {
 func TestAskAllSendsNothingPastTheCap(t *testing.T) {
 	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, nil)
 	calls := collectCalls(sessionHistory(), 1)
-	spend := newSpendLedger(1, 0)
+	spend := newSpendLedger(spendCaps{requests: 1})
 	merged, err := stage.askAll(t.Context(), compactionState{}, [][]toolCall{{calls[0]}, {calls[1]}}, spend)
 	if err != nil {
 		t.Fatalf("askAll: %v, want a capped batch to be skipped, not failed", err)
@@ -80,7 +80,7 @@ func TestDecideAskedKeepsCallsWithoutAnAnswer(t *testing.T) {
 func TestSpendCapStopsARetryAndKeepsTheCalls(t *testing.T) {
 	stage, server, _ := retryingStage(t,
 		[]scriptedReply{{status: 503}},
-		map[string]string{settingRetries: "1", settingRetryBackoff: "1s", settingMaxRequests: "1"})
+		map[string]string{"retries": "1", "retry_backoff": "1s", "max_requests": "1"})
 	result, editor, err := compactSession(t, stage)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
@@ -103,15 +103,15 @@ func TestSpendCapStopsARetryAndKeepsTheCalls(t *testing.T) {
 }
 
 func TestSpendCapSettingsAreReadAndBounded(t *testing.T) {
-	opts, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "key", settingMaxRequests: "3", settingMaxSent: "1000"}})
+	opts, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{"api_key": "key", "max_requests": "3", "max_sent_tokens": "1000"}})
 	if err != nil {
 		t.Fatalf("parseOptions: %v", err)
 	}
-	if opts.maxRequests != 3 || opts.maxSentTokens != 1000 {
-		t.Fatalf("maxRequests = %d, maxSentTokens = %d, want 3 and 1000", opts.maxRequests, opts.maxSentTokens)
+	if want := (spendCaps{requests: 3, tokens: 1000}); opts.spend != want {
+		t.Fatalf("spend = %+v, want %+v", opts.spend, want)
 	}
-	for _, key := range []string{settingMaxRequests, settingMaxSent} {
-		if _, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{settingAPIKey: "key", key: "-1"}}); err == nil {
+	for _, key := range []string{"max_requests", "max_sent_tokens"} {
+		if _, err := parseOptions(contracts.PluginConfig{Settings: map[string]string{"api_key": "key", key: "-1"}}); err == nil {
 			t.Errorf("parseOptions(%s=-1) error = nil, want a refused setting", key)
 		}
 	}
