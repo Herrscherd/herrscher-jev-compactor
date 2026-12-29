@@ -5,13 +5,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func planWith(t *testing.T, history contracts.History, settings map[string]string) ([]contracts.HistoryEdit, *fakeJev) {
 	t.Helper()
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, settings)
-	report, err := stage.plan(t.Context(), history, contracts.CompactRequest{}, nil)
+	report, err := stage.plan(t.Context(), history, backend.CompactRequest{}, nil)
 	if err != nil {
 		t.Fatalf("plan: %v", err)
 	}

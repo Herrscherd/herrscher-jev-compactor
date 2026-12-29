@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type scriptedReply struct {
@@ -63,10 +64,10 @@ func retryingStage(t *testing.T, replies []scriptedReply, settings map[string]st
 	return stage, server, recorder
 }
 
-func compactSession(t *testing.T, stage *compactor) (contracts.CompactResult, *fakeHistory, error) {
+func compactSession(t *testing.T, stage *compactor) (backend.CompactResult, *fakeHistory, error) {
 	t.Helper()
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 0}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	return result, editor, err
 }
 
@@ -172,7 +173,7 @@ func TestRetriesStopWhenTheContextEnds(t *testing.T) {
 		return sleepContext(waitCtx, time.Hour)
 	}
 	editor := &fakeHistory{history: sessionHistory()}
-	if _, err := stage.Compact(ctx, contracts.CompactRequest{History: editor}, nil); err == nil {
+	if _, err := stage.Compact(ctx, backend.CompactRequest{History: editor}, nil); err == nil {
 		t.Fatalf("Compact error = nil, want the cancelled context reported")
 	}
 	if server.requests() != 1 {

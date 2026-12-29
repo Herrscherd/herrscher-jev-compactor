@@ -4,6 +4,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type compactRun struct {
@@ -15,7 +16,7 @@ func newCompactRun() *compactRun {
 	return &compactRun{started: time.Now(), stats: contracts.CompactStats{Stage: compactorKind}}
 }
 
-func (r *compactRun) finish(result contracts.CompactResult, outcome contracts.CompactOutcome) contracts.CompactResult {
+func (r *compactRun) finish(result backend.CompactResult, outcome contracts.CompactOutcome) backend.CompactResult {
 	r.stats.Outcome = outcome
 	r.stats.Kept = r.kept()
 	r.stats.Duration = time.Since(r.started)

@@ -14,13 +14,13 @@ Status: live.
 
 ## What it is, in the plugin model
 
-A `contracts.Plugin` of category `compactor`, kind `jev`, built through its
+A `plugin.Plugin` of category `compactor`, kind `jev`, built through its
 `CompactorFactory`. It declares `Capabilities.Compactor`. It is not a backend:
 it answers no prompt and never owns a session.
 
 It needs the session's backend to edit its history in place, which a backend
 declares with `Capabilities.HistoryEditor`, and a host that hands the stage a
-`contracts.HistoryEditor` in `CompactRequest.History`. Two releases are
+`backend.HistoryEditor` in `CompactRequest.History`. Two releases are
 needed for that: herrscher-claude-backend v0.12.0 or later, the first backend
 to edit its history, and herrscher v0.50.0 or later, the first host to fill
 `CompactRequest.History` and to load compactor plugins named in

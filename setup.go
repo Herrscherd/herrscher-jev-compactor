@@ -6,7 +6,7 @@ import (
 	"io/fs"
 	"path"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 //go:embed setup
@@ -25,8 +25,8 @@ func (setupCatalog) Open(name string) (fs.File, error) {
 	return file, nil
 }
 
-func setupDeclaration() *contracts.SetupDeclaration {
-	return &contracts.SetupDeclaration{
+func setupDeclaration() *plugin.SetupDeclaration {
+	return &plugin.SetupDeclaration{
 		Module:      "github.com/Herrscherd/herrscher-jev-compactor",
 		About:       "jev.setup.about",
 		Recommended: true,

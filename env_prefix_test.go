@@ -4,11 +4,11 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestTheCompactorDeclaresItsEnvPrefix(t *testing.T) {
-	if !slices.Contains(contracts.Default.EnvPrefixes(), "JEV_") {
-		t.Fatalf("env prefixes = %v, want JEV_ so its settings stay plain", contracts.Default.EnvPrefixes())
+	if !slices.Contains(plugin.Default.EnvPrefixes(), "JEV_") {
+		t.Fatalf("env prefixes = %v, want JEV_ so its settings stay plain", plugin.Default.EnvPrefixes())
 	}
 }

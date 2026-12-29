@@ -3,19 +3,19 @@ package jev
 import (
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n/i18ntest"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestTheRegisteredSetupIsValid(t *testing.T) {
-	plugins := contracts.Default.Plugins()
+	plugins := plugin.Default.Plugins()
 	found := false
 	for index := range plugins {
 		if plugins[index].Manifest.Kind != compactorKind {
 			continue
 		}
 		found = plugins[index].Setup != nil
-		if err := contracts.ValidateSetup(&plugins[index]); err != nil {
+		if err := plugin.ValidateSetup(&plugins[index]); err != nil {
 			t.Fatalf("ValidateSetup = %v, want nil", err)
 		}
 	}

@@ -6,13 +6,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func TestRevertLeavesTheHistoryWhenThePlanFallsShort(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, map[string]string{"on_short": "revert", "min_reduction": "0.6"})
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -31,7 +32,7 @@ func TestRevertDoesNotAskJevWhenNoPruningCouldReachTheTarget(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, map[string]string{"on_short": "revert", "min_reduction": "0.9"})
 	editor := &fakeHistory{history: sessionHistory()}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -53,7 +54,7 @@ func TestRevertWithNothingRemovableSkipsWithoutAskingJev(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, map[string]string{"on_short": "revert", "min_reduction": "0.1", "preserve_recent": "1000"})
 	editor := &fakeHistory{history: sessionHistory()}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -69,7 +70,7 @@ func TestRevertAppliesTheEditsWhenThePlanReachesTheTarget(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, map[string]string{"on_short": "revert", "min_reduction": "0.3"})
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -85,7 +86,7 @@ func TestKeepStillAppliesAShortReduction(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, map[string]string{"min_reduction": "0.6"})
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -102,7 +103,7 @@ func TestTokenReductionIsMeasuredOnTheHistoryAfterThePrune(t *testing.T) {
 	stage := newTestCompactor(t, server, map[string]string{"reduction_unit": "tokens", "min_reduction": "0.01"})
 	unchanged := sessionHistory()
 	editor := &fakeHistory{history: sessionHistory(), afterPrune: &unchanged, outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -118,7 +119,7 @@ func TestTokenReductionFallsBackToThePlannedShareWhenTheHistoryIsNotReadAfterThe
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, map[string]string{"reduction_unit": "tokens", "min_reduction": "0.01"})
 	editor := &fakeHistory{history: sessionHistory(), afterPruneErr: errors.New("history gone"), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -134,7 +135,7 @@ func TestDryRunReportsTheRevertTheRealRunWouldMake(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, map[string]string{"dry_run": "true", "on_short": "revert", "min_reduction": "0.6"})
 	editor := &fakeHistory{history: sessionHistory()}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}

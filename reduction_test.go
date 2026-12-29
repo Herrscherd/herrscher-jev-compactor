@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func TestReductionUnitDefaultsToCharacters(t *testing.T) {
@@ -39,7 +40,7 @@ func TestReductionUnitTokensMeasuresTheTargetInTokens(t *testing.T) {
 
 	chars := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"min_reduction": "0.9"})
 	charEditor := &fakeHistory{history: history, outcome: outcome}
-	charResult, err := chars.Compact(t.Context(), contracts.CompactRequest{History: charEditor}, nil)
+	charResult, err := chars.Compact(t.Context(), backend.CompactRequest{History: charEditor}, nil)
 	if err != nil {
 		t.Fatalf("Compact in characters: %v", err)
 	}
@@ -49,7 +50,7 @@ func TestReductionUnitTokensMeasuresTheTargetInTokens(t *testing.T) {
 
 	tokens := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"min_reduction": "0.9", "reduction_unit": "tokens"})
 	tokenEditor := &fakeHistory{history: history, outcome: outcome}
-	tokenResult, err := tokens.Compact(t.Context(), contracts.CompactRequest{History: tokenEditor}, nil)
+	tokenResult, err := tokens.Compact(t.Context(), backend.CompactRequest{History: tokenEditor}, nil)
 	if err != nil {
 		t.Fatalf("Compact in tokens: %v", err)
 	}
@@ -74,7 +75,7 @@ func TestReductionUnitTokensReachesATargetItsPlanMeets(t *testing.T) {
 	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"min_reduction": "0.2", "reduction_unit": "tokens"})
 	after := prunedSessionHistory()
 	editor := &fakeHistory{history: sessionHistory(), afterPrune: &after, outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -87,7 +88,7 @@ func TestRevertInTokensLeavesTheHistoryWhenNoPruningCouldReachTheTarget(t *testi
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, map[string]string{"on_short": "revert", "min_reduction": "0.9", "reduction_unit": "tokens"})
 	editor := &fakeHistory{history: sessionHistory()}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -106,7 +107,7 @@ func TestEstimatedReductionSaysItIsAnEstimate(t *testing.T) {
 		outcome:       contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600},
 		afterPruneErr: errors.New("history unreadable after the prune"),
 	}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type unreadableHistory struct{}
@@ -34,7 +35,7 @@ func TestCompactStatsReportTheOutcomeOfEachPath(t *testing.T) {
 	cases := map[string]struct {
 		server   http.Handler
 		settings map[string]string
-		history  contracts.HistoryEditor
+		history  backend.HistoryEditor
 		cancel   bool
 		wantErr  bool
 		want     contracts.CompactStats
@@ -129,7 +130,7 @@ func TestCompactStatsReportTheOutcomeOfEachPath(t *testing.T) {
 				ctx, cancel = context.WithCancel(ctx)
 				cancel()
 			}
-			result, err := stage.Compact(ctx, contracts.CompactRequest{History: tc.history}, nil)
+			result, err := stage.Compact(ctx, backend.CompactRequest{History: tc.history}, nil)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("Compact error = %v, want error %t", err, tc.wantErr)
 			}
@@ -153,7 +154,7 @@ func TestCompactStatsMeasureTheRequestAndTheTokensRemoved(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, nil)
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -176,7 +177,7 @@ func TestCompactStatsMeasureTheRequestAndTheTokensRemoved(t *testing.T) {
 func TestCompactStatsReportTheStateJevRead(t *testing.T) {
 	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, nil)
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -188,7 +189,7 @@ func TestCompactStatsReportTheStateJevRead(t *testing.T) {
 func TestCompactStatsReportNoStateWhenTheCapStopsTheFirstRequest(t *testing.T) {
 	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"max_sent_tokens": "1"})
 	editor := &fakeHistory{history: sessionHistory()}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}

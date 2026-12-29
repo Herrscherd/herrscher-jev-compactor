@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const fixturePath = "testdata/replay/session.json"
@@ -70,7 +71,7 @@ func TestReplayPlansWhatTheCompactionDid(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, map[string]string{"replay_dir": dir})
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	if _, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil); err != nil {
+	if _, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil); err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
 	if len(editor.pruned) != 1 {
@@ -191,7 +192,7 @@ func TestCaptureFailureNeverStopsTheCompaction(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, map[string]string{"replay_dir": filepath.Join(blocker, "snapshots")})
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -208,7 +209,7 @@ func TestCapturedFilesArePrivate(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, map[string]string{"replay_dir": dir})
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	if _, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil); err != nil {
+	if _, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil); err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
 	info := onlySnapshotInfo(t, dir)

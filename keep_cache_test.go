@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const cachedNote = "1 call kept from the cache, not asked again."
@@ -17,7 +18,7 @@ func incrementalStage(t *testing.T, settings map[string]string) (*compactor, *fa
 	return newTestCompactor(t, server, settings), server
 }
 
-func planAgain(t *testing.T, stage *compactor, server *fakeJev, history contracts.History, req contracts.CompactRequest) planReport {
+func planAgain(t *testing.T, stage *compactor, server *fakeJev, history contracts.History, req backend.CompactRequest) planReport {
 	t.Helper()
 	server.requests = nil
 	report, err := stage.plan(t.Context(), history, req, nil)
@@ -27,8 +28,8 @@ func planAgain(t *testing.T, stage *compactor, server *fakeJev, history contract
 	return report
 }
 
-func sessionRequest(name string) contracts.CompactRequest {
-	return contracts.CompactRequest{Session: contracts.SessionInfo{Name: name, Incarnation: "1"}}
+func sessionRequest(name string) backend.CompactRequest {
+	return backend.CompactRequest{Session: contracts.SessionInfo{Name: name, Incarnation: "1"}}
 }
 
 func TestIncrementalDoesNotAskAgainAboutTheCallsKept(t *testing.T) {
