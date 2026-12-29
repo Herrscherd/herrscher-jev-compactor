@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const settingReplayDir = "replay_dir"
@@ -49,7 +50,7 @@ func declareOptions(opts *options) declarations {
 
 func parseTriggerPercent(text string) (int, bool) {
 	parsed, err := strconv.Atoi(text)
-	return parsed, err == nil && contracts.ValidateStageTriggerPercent(parsed) == nil
+	return parsed, err == nil && backend.ValidateStageTriggerPercent(parsed) == nil
 }
 
 func settings(texts *messages) []contracts.Setting {

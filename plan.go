@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -272,7 +273,7 @@ type answerSet struct {
 	state   stateReport
 }
 
-func (c *compactor) plan(ctx context.Context, history contracts.History, req contracts.CompactRequest, journal *decisionLog) (planReport, error) {
+func (c *compactor) plan(ctx context.Context, history contracts.History, req backend.CompactRequest, journal *decisionLog) (planReport, error) {
 	goal := c.opts.goal.goal(history, req.Instruction)
 	return c.decide(ctx, history, req.Session, goal, c.liveAnswers(history, goal), journal)
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func TestParseOptionsRefusesBadModes(t *testing.T) {
@@ -44,7 +45,7 @@ func TestOptionsModesFallBackToTheDefaults(t *testing.T) {
 func TestCompactDryRunPlansWithoutPruning(t *testing.T) {
 	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"dry_run": "true"})
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -59,7 +60,7 @@ func TestCompactDryRunPlansWithoutPruning(t *testing.T) {
 func TestCompactOnShortDoneStopsTheStack(t *testing.T) {
 	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, map[string]string{"on_short": "done"})
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 1, CharsBefore: 1000, CharsAfter: 900}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}

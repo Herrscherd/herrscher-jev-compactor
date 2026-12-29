@@ -4,6 +4,8 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const compactorKind = "jev"
@@ -11,7 +13,7 @@ const compactorKind = "jev"
 func init() {
 	texts := newMessages()
 	declared := settings(texts)
-	contracts.Register(contracts.Plugin{
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{
 			Kind:         compactorKind,
 			Category:     contracts.CategoryCompactor,
@@ -20,7 +22,7 @@ func init() {
 			Config:       declared,
 			EnvPrefixes:  []string{envPrefix},
 		},
-		Compactor: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Compactor, error) {
+		Compactor: func(_ context.Context, cfg contracts.PluginConfig) (backend.Compactor, error) {
 			return newCompactor(cfg, texts, nil)
 		},
 		Catalog: setupCatalog{},

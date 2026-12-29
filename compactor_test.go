@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type fakeHistory struct {
@@ -141,7 +142,7 @@ func TestCompactPrunesWhatJevLetsGoAndStopsTheStack(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, nil)
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -173,7 +174,7 @@ func TestCompactPrunesWhatJevLetsGoAndStopsTheStack(t *testing.T) {
 func TestCompactLetsTheNextStageRunWhenTheReductionFallsShort(t *testing.T) {
 	stage := newTestCompactor(t, &fakeJev{answers: sessionAnswers()}, nil)
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 1, CharsBefore: 1000, CharsAfter: 900}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor, Instruction: "keep the parser"}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor, Instruction: "keep the parser"}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -189,7 +190,7 @@ func TestCompactUsesTheOperatorInstructionAsGoal(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, nil)
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 10, CharsAfter: 1}}
-	if _, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor, Instruction: " keep the parser "}, nil); err != nil {
+	if _, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor, Instruction: " keep the parser "}, nil); err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
 	if goal := server.requests[0].State.Goal; goal != "keep the parser" {
@@ -200,7 +201,7 @@ func TestCompactUsesTheOperatorInstructionAsGoal(t *testing.T) {
 func TestCompactWithoutAHistoryEditorSkipsWithoutCallingJev(t *testing.T) {
 	server := &fakeJev{}
 	stage := newTestCompactor(t, server, nil)
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{}, nil)
 	if err != nil || result.Done || result.Note == "" {
 		t.Fatalf("Compact = %+v, %v, want a note and the next stage", result, err)
 	}
@@ -213,7 +214,7 @@ func TestCompactWithOnlyPinnedCallsPrunesNothing(t *testing.T) {
 	server := &fakeJev{}
 	stage := newTestCompactor(t, server, map[string]string{"preserve_recent": "10"})
 	editor := &fakeHistory{history: sessionHistory()}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil || result.Done || len(editor.pruned) != 0 || len(server.requests) != 0 {
 		t.Fatalf("Compact = %+v, %v, pruned %v, requests %d, want nothing done", result, err, editor.pruned, len(server.requests))
 	}
@@ -248,7 +249,7 @@ func TestCompactFallsBackToTheNextStageWhenJevFails(t *testing.T) {
 			if tc.tune != nil {
 				tc.tune(&stage.opts)
 			}
-			if _, err := stage.plan(t.Context(), sessionHistory(), contracts.CompactRequest{}, nil); !errors.Is(err, tc.want) {
+			if _, err := stage.plan(t.Context(), sessionHistory(), backend.CompactRequest{}, nil); !errors.Is(err, tc.want) {
 				t.Fatalf("plan error = %v, want %v", err, tc.want)
 			}
 			assertFallsBack(t, stage)
@@ -259,7 +260,7 @@ func TestCompactFallsBackToTheNextStageWhenJevFails(t *testing.T) {
 func assertFallsBack(t *testing.T, stage *compactor) {
 	t.Helper()
 	editor := &fakeHistory{history: sessionHistory()}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact error = %v, want the next stage to run", err)
 	}
@@ -277,7 +278,7 @@ func TestJevRefusalNeverLeaksTheAPIKey(t *testing.T) {
 	if !errors.Is(refusal, ErrJevRefused) || !strings.Contains(refusal.Error(), "Bearer "+redactedMarker) {
 		t.Fatalf("ask error = %v, want a refusal echoing the redacted header", refusal)
 	}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: &fakeHistory{history: sessionHistory()}}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: &fakeHistory{history: sessionHistory()}}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -293,7 +294,7 @@ func TestCompactFailsWhenItsContextIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	editor := &fakeHistory{history: sessionHistory()}
-	if _, err := stage.Compact(ctx, contracts.CompactRequest{History: editor}, nil); !errors.Is(err, context.Canceled) {
+	if _, err := stage.Compact(ctx, backend.CompactRequest{History: editor}, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Compact error = %v, want context.Canceled", err)
 	}
 	if len(editor.pruned) != 0 {
@@ -327,7 +328,7 @@ func TestCompactCountsMessageTextInTheReduction(t *testing.T) {
 	history := sessionHistory()
 	history.Messages[0].Text = strings.Repeat("a long prompt ", 1000)
 	editor := &fakeHistory{history: history, outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 200}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
@@ -350,7 +351,7 @@ func TestCompactSplitsTheQuestionsAcrossRequests(t *testing.T) {
 	}
 	stage.opts.limits.requestTokens = fitted.tokens + requestOverheadTokens + 2*estimateTokens(encoded) + 10
 	editor := &fakeHistory{history: history, outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 10, CharsAfter: 1}}
-	if _, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil); err != nil {
+	if _, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil); err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
 	if len(server.requests) < 2 || len(server.askedQuestions()) != 8 {
@@ -362,7 +363,7 @@ func TestNoteSaysWhatStateJevWasGiven(t *testing.T) {
 	server := &fakeJev{answers: sessionAnswers()}
 	stage := newTestCompactor(t, server, nil)
 	editor := &fakeHistory{history: sessionHistory(), outcome: contracts.PruneOutcome{Edited: 2, CharsBefore: 1000, CharsAfter: 600}}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
 	}

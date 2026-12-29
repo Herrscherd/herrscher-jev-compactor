@@ -9,13 +9,14 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestRegisterDeclaresACompactorStage(t *testing.T) {
-	var found *contracts.Plugin
-	for _, plugin := range contracts.Default.Compactors() {
-		if plugin.Manifest.Kind == compactorKind {
-			found = &plugin
+	var found *plugin.Plugin
+	for _, declared := range plugin.Default.Compactors() {
+		if declared.Manifest.Kind == compactorKind {
+			found = &declared
 		}
 	}
 	if found == nil {

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type pruningHistory struct {
@@ -72,7 +73,7 @@ func TestLiveJevAnswersTheSessionHistory(t *testing.T) {
 	}
 	editor := &pruningHistory{history: fixtureHistory(t)}
 	before := toolRunes(editor.history)
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{History: editor}, nil)
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{History: editor}, nil)
 	if err != nil {
 		t.Fatalf("Compact against the live API: %v", err)
 	}

@@ -7,6 +7,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const (
@@ -75,7 +77,7 @@ func TestEverySettingHasItsText(t *testing.T) {
 }
 
 func TestParseOptionsReadsTheDeclaredDefaults(t *testing.T) {
-	cfg, err := contracts.Resolve(settings(newMessages()), func(name string) string {
+	cfg, err := plugin.Resolve(settings(newMessages()), func(name string) string {
 		if name == typesafeEnv {
 			return "key"
 		}
@@ -158,10 +160,10 @@ func TestParseOptionsNamesBothTokenSettingsWhenStateIsAboveRequest(t *testing.T)
 }
 
 func TestTriggerPercentReachesTheHostThroughStageTrigger(t *testing.T) {
-	var stage contracts.Compactor = newTestCompactor(t, &fakeJev{}, map[string]string{"trigger_percent": "70"})
-	trigger, ok := stage.(contracts.StageTrigger)
+	var stage backend.Compactor = newTestCompactor(t, &fakeJev{}, map[string]string{"trigger_percent": "70"})
+	trigger, ok := stage.(backend.StageTrigger)
 	if !ok {
-		t.Fatal("the Jev stage does not implement contracts.StageTrigger")
+		t.Fatal("the Jev stage does not implement backend.StageTrigger")
 	}
 	if got := trigger.TriggerPercent(); got != 70 {
 		t.Fatalf("TriggerPercent = %d, want 70 from trigger_percent", got)

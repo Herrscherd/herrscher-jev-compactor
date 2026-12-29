@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -20,7 +21,7 @@ const (
 )
 
 var (
-	_ contracts.Compactor   = (*compactor)(nil)
+	_ backend.Compactor     = (*compactor)(nil)
 	_ contracts.NoticeError = (*unavailableError)(nil)
 )
 
@@ -84,14 +85,14 @@ func (c *compactor) TriggerPercent() int {
 	return c.opts.triggerPercent
 }
 
-func (c *compactor) Compact(ctx context.Context, req contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (c *compactor) Compact(ctx context.Context, req backend.CompactRequest, _ func(backend.Event)) (backend.CompactResult, error) {
 	run := newCompactRun()
 	if req.History == nil {
-		return run.finish(contracts.CompactResult{Note: c.texts.english(noteNoHistory, nil)}, contracts.CompactSkipped), nil
+		return run.finish(backend.CompactResult{Note: c.texts.english(noteNoHistory, nil)}, contracts.CompactSkipped), nil
 	}
 	history, err := req.History.ReadHistory(ctx)
 	if err != nil {
-		return run.finish(contracts.CompactResult{}, contracts.CompactFailed), &unavailableError{cause: err}
+		return run.finish(backend.CompactResult{}, contracts.CompactFailed), &unavailableError{cause: err}
 	}
 	before := toolRunes(history)
 	run.chars(before, before)
@@ -101,7 +102,7 @@ func (c *compactor) Compact(ctx context.Context, req contracts.CompactRequest, _
 	c.capture(history, report)
 	if err != nil {
 		if ctx.Err() != nil {
-			return run.finish(contracts.CompactResult{}, contracts.CompactFailed), &unavailableError{cause: err}
+			return run.finish(backend.CompactResult{}, contracts.CompactFailed), &unavailableError{cause: err}
 		}
 		return run.finish(c.fallback(err), contracts.CompactFailed), nil
 	}
@@ -118,11 +119,11 @@ func (c *compactor) Compact(ctx context.Context, req contracts.CompactRequest, _
 	if c.opts.reduction.dryRun {
 		run.reduce(report, before, before-report.removed.runes)
 		note := c.noteWith(report, noteDryRun, map[string]any{countParam: len(report.edits)})
-		return run.finish(contracts.CompactResult{Note: note}, contracts.CompactDryRun), nil
+		return run.finish(backend.CompactResult{Note: note}, contracts.CompactDryRun), nil
 	}
 	outcome, err := req.History.PruneHistory(ctx, report.edits)
 	if err != nil {
-		return run.finish(contracts.CompactResult{}, contracts.CompactFailed), &unavailableError{cause: err}
+		return run.finish(backend.CompactResult{}, contracts.CompactFailed), &unavailableError{cause: err}
 	}
 	reduction, estimated := c.reductionMeasured(ctx, req.History, outcome, history, report)
 	return c.result(run, report, outcome, reduction, estimated), nil
@@ -156,14 +157,14 @@ func (c *compactor) verdictOf(report planReport, history contracts.History) plan
 	return planDecision{verdict: planApply, share: planned}
 }
 
-func (c *compactor) nothingToPrune(run *compactRun, report planReport) contracts.CompactResult {
+func (c *compactor) nothingToPrune(run *compactRun, report planReport) backend.CompactResult {
 	if report.capped {
-		return run.finish(contracts.CompactResult{Note: c.texts.english(noteSpendCapped, spendParams(report))}, contracts.CompactSkipped)
+		return run.finish(backend.CompactResult{Note: c.texts.english(noteSpendCapped, spendParams(report))}, contracts.CompactSkipped)
 	}
-	return run.finish(contracts.CompactResult{Note: c.noteWith(report, noteNothingToPrune, nil)}, contracts.CompactSkipped)
+	return run.finish(backend.CompactResult{Note: c.noteWith(report, noteNothingToPrune, nil)}, contracts.CompactSkipped)
 }
 
-func (c *compactor) reductionMeasured(ctx context.Context, editor contracts.HistoryEditor, outcome contracts.PruneOutcome, history contracts.History, report planReport) (float64, bool) {
+func (c *compactor) reductionMeasured(ctx context.Context, editor backend.HistoryEditor, outcome contracts.PruneOutcome, history contracts.History, report planReport) (float64, bool) {
 	if c.opts.reduction.unit != unitEstimated {
 		return reductionOf(outcome, textRunes(history)), false
 	}
@@ -176,10 +177,10 @@ func (c *compactor) reductionMeasured(ctx context.Context, editor contracts.Hist
 	return shareOf(unit.historySize(history)-unit.historySize(after), unit.historySize(history)), false
 }
 
-func (c *compactor) reverted(run *compactRun, report planReport, key string, reduction float64) contracts.CompactResult {
+func (c *compactor) reverted(run *compactRun, report planReport, key string, reduction float64) backend.CompactResult {
 	slog.Debug("jev: short of the target, history left as it was", "reason", key, "reduction", reduction, "target", c.opts.reduction.minimum)
 	params := map[string]any{"Percent": wholePercent(reduction), "Target": wholePercent(c.opts.reduction.minimum)}
-	return run.finish(contracts.CompactResult{Note: c.noteWith(report, key, params)}, contracts.CompactSkipped)
+	return run.finish(backend.CompactResult{Note: c.noteWith(report, key, params)}, contracts.CompactSkipped)
 }
 
 func (c *compactor) noteWith(report planReport, key string, params map[string]any) string {
@@ -200,10 +201,10 @@ func spendParams(report planReport) map[string]any {
 	return map[string]any{"Requests": report.sent.requests, "Tokens": report.sent.tokens}
 }
 
-func (c *compactor) fallback(cause error) contracts.CompactResult {
+func (c *compactor) fallback(cause error) backend.CompactResult {
 	reason := failureReason(cause)
 	slog.Warn("jev: compaction skipped, the next stage runs", "reason", reason)
-	return contracts.CompactResult{
+	return backend.CompactResult{
 		Note:   c.texts.english(noteFailed, map[string]any{"Reason": reason}),
 		Notice: unavailableNotice(reason),
 	}
@@ -217,9 +218,9 @@ func textRunes(history contracts.History) int {
 	return total
 }
 
-func (c *compactor) result(run *compactRun, report planReport, outcome contracts.PruneOutcome, reduction float64, estimated bool) contracts.CompactResult {
+func (c *compactor) result(run *compactRun, report planReport, outcome contracts.PruneOutcome, reduction float64, estimated bool) backend.CompactResult {
 	if outcome.Edited == 0 {
-		return run.finish(contracts.CompactResult{Note: c.noteWith(report, noteNothingToPrune, nil)}, contracts.CompactSkipped)
+		return run.finish(backend.CompactResult{Note: c.noteWith(report, noteNothingToPrune, nil)}, contracts.CompactSkipped)
 	}
 	run.reduce(report, outcome.CharsBefore, outcome.CharsAfter)
 	params := map[string]any{
@@ -245,7 +246,7 @@ func (c *compactor) result(run *compactRun, report planReport, outcome contracts
 	if estimated {
 		note += ". " + c.texts.english(noteEstimated, nil)
 	}
-	return run.finish(contracts.CompactResult{
+	return run.finish(backend.CompactResult{
 		Note:   note,
 		Done:   done,
 		Notice: contracts.Notice{Code: contracts.CodeCompacted},
